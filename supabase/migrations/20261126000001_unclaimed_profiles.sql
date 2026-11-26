@@ -31,3 +31,8 @@ create policy "admin manages suppressions" on public.import_suppressions
   for all using (true) with check (true);
 
 notify pgrst, 'reload schema';
+
+-- Profile pages look up by slug; directory queries filter approved+claimed.
+create index if not exists listings_slug_idx on public.listings (slug);
+create index if not exists listings_approved_idx on public.listings (approved) where approved = true;
+create index if not exists listings_category_city_idx on public.listings (category, city, state);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Calendar, Star, Mail, Share2, Bookmark, UserPlus, CheckCircle, BadgeCheck, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar, Star, Mail, Share2, Bookmark, UserPlus, CheckCircle, BadgeCheck, Loader2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -53,6 +53,7 @@ export default function ProfilePage() {
   const [serviceSubmitting, setServiceSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [userTier, setUserTier] = useState<PricingTier | undefined>(undefined);
   const [isPublicView, setIsPublicView] = useState(true);
@@ -298,7 +299,7 @@ export default function ProfilePage() {
 
 
   const displayName = formatNameForDisplay(listing, visibilityRules.canViewFullName);
-  const displayPhoto = visibilityRules.canViewPhoto ? listing.profilePhoto : 'https://via.placeholder.com/400x400/e5e5e5/666666?text=Profile';
+  const displayPhoto = listing.profilePhoto || null;
   const averageRating =
     reviews.length > 0
       ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
@@ -678,12 +679,19 @@ export default function ProfilePage() {
             <div className="lg:col-span-1 lg:order-2">
               <Card className="p-6 bg-card text-card-foreground shadow-lg border border-gray-100 rounded-2xl overflow-hidden">
                 <div className="relative mb-6">
-                  <img
-                    src={displayPhoto}
-                    alt={displayName}
-                    className="w-full aspect-square object-cover rounded-xl"
-                    loading="lazy"
-                  />
+                  {displayPhoto && !photoFailed ? (
+                    <img
+                      src={displayPhoto}
+                      alt={displayName}
+                      className="w-full aspect-square object-cover rounded-xl"
+                      loading="lazy"
+                      onError={() => setPhotoFailed(true)}
+                    />
+                  ) : (
+                    <div className="w-full aspect-square rounded-xl bg-[#F2EDE4] flex items-center justify-center">
+                      <Users className="w-16 h-16 text-[#A89F91]" />
+                    </div>
+                  )}
                   {listing.isOnlineNow && (
                     <div className="absolute top-3 right-3 flex items-center gap-2 bg-green-500 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-md">
                       <span className="w-2 h-2 bg-white rounded-full animate-pulse"></span>
@@ -751,9 +759,10 @@ export default function ProfilePage() {
                   )}
 
                   {listing.availability && (
-                    <Badge className="bg-success text-white">
-                      Available Now
-                    </Badge>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700">
+                      <span className="w-2 h-2 bg-green-500 rounded-full" />
+                      Available now
+                    </span>
                   )}
 
                   {listing.category === 'Business' && listing.businessWebsite && visibilityRules.canViewContactInfo && (
