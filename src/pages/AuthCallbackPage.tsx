@@ -35,6 +35,24 @@ export default function AuthCallbackPage() {
         .eq('id', session.user.id)
         .maybeSingle();
 
+      // New social sign-up: no profile row exists yet. Create a minimal one so
+      // the account works everywhere, then send them into the join flow to
+      // finish their application (fewest steps, per the spec).
+      if (!profile) {
+        const meta = session.user.user_metadata || {};
+        await supabase.from('profiles').insert({
+          id: session.user.id,
+          email: session.user.email,
+          full_name: meta.full_name || meta.name || session.user.email,
+          status: 'pending',
+        }).then(({ error }) => {
+          if (error) console.error('Auto-profile creation failed:', error);
+        });
+        sessionStorage.removeItem('authRedirect');
+        navigate('/add-listing', { replace: true });
+        return;
+      }
+
       const status =
         profile?.status ||
         profile?.application_data?.account_status ||

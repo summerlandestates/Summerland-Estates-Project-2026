@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Mail, Lock, Loader2 } from 'lucide-react';
 import GoogleSignIn from '@/components/GoogleSignIn';
+import LinkedInSignIn from '@/components/LinkedInSignIn';
 import NavBar from '../components/NavBar';
 import Footer from '../components/Footer';
 import SEOHead from '../components/SEOHead';
@@ -17,7 +18,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [oauthProvider, setOauthProvider] = useState<'google' | null>(null);
+  const [oauthProvider, setOauthProvider] = useState<'google' | 'linkedin' | null>(null);
   const [showConfirmationMessage, setShowConfirmationMessage] = useState(false);
   const { user, loading: authLoading, signIn, signOut } = useAuth();
   const navigate = useNavigate();
@@ -200,6 +201,11 @@ export default function LoginPage() {
                 onStart={() => setOauthProvider('google')}
                 onSuccess={handleGoogleSuccess}
                 onError={handleGoogleError}
+                disabled={loading || oauthProvider !== null}
+              />
+              <LinkedInSignIn
+                onStart={() => setOauthProvider('linkedin')}
+                onError={(msg) => { setOauthProvider(null); handleGoogleError(msg); }}
                 disabled={loading || oauthProvider !== null}
               />
 
