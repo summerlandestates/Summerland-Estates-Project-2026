@@ -473,7 +473,7 @@ export default function SearchPage() {
             </div>
           </div>
 
-          <div className="flex flex-col lg:flex-row gap-8">
+          <div className="flex flex-col lg:flex-row gap-8 min-w-0">
             {/* Filters Sidebar */}
             {showFilters && (
               <div className="w-full lg:w-80 flex-shrink-0">
@@ -667,8 +667,9 @@ export default function SearchPage() {
               </div>
             )}
 
-            {/* Results Grid */}
-            <div className="flex-1">
+            {/* Results Grid — min-w-0 keeps long content inside the flex row
+                so the page never scrolls horizontally. */}
+            <div className="flex-1 min-w-0">
               {loading ? (
                 <Card className="p-12 text-center">
                   <Loader2 className="w-12 h-12 mx-auto text-[#A89F91] animate-spin mb-4" />

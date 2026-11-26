@@ -148,21 +148,36 @@ export default function DirectoryGrid({
             <ChevronLeft className="w-5 h-5" />
           </Button>
 
-          <div className="flex gap-2">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <Button
-                key={page}
-                variant={currentPage === page ? 'default' : 'outline'}
-                onClick={() => onPageChange(page)}
-                className={
-                  currentPage === page
-                    ? 'bg-[#A89F91] text-white hover:bg-[#B45309]'
-                    : 'border-[#A89F91] text-[#A89F91] hover:bg-[#A89F91] hover:text-white'
-                }
-              >
-                {page}
-              </Button>
-            ))}
+          <div className="flex items-center gap-2">
+            {(() => {
+              // Windowed pagination: first, last, current ±2, with ellipses —
+              // never renders thousands of buttons or overflows the row.
+              const windowSize = 2;
+              const pages: (number | 'ellipsis')[] = [];
+              const push = (v: number | 'ellipsis') => { if (pages[pages.length - 1] !== v) pages.push(v); };
+              for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= windowSize) push(p);
+                else if (pages[pages.length - 1] !== 'ellipsis') push('ellipsis');
+              }
+              return pages.map((page, idx) =>
+                page === 'ellipsis' ? (
+                  <span key={`e${idx}`} className="px-1 text-gray-400 select-none">…</span>
+                ) : (
+                  <Button
+                    key={page}
+                    variant={currentPage === page ? 'default' : 'outline'}
+                    onClick={() => onPageChange(page)}
+                    className={
+                      currentPage === page
+                        ? 'bg-[#A89F91] text-white hover:bg-[#B45309]'
+                        : 'border-[#A89F91] text-[#A89F91] hover:bg-[#A89F91] hover:text-white'
+                    }
+                  >
+                    {page}
+                  </Button>
+                )
+              );
+            })()}
           </div>
 
           <Button
