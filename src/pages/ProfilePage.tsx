@@ -759,10 +759,10 @@ export default function ProfilePage() {
                   )}
 
                   {listing.availability && (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700">
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-green-700">
                       <span className="w-2 h-2 bg-green-500 rounded-full" />
                       Available now
-                    </span>
+                    </div>
                   )}
 
                   {listing.category === 'Business' && listing.businessWebsite && visibilityRules.canViewContactInfo && (

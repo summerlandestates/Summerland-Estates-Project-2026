@@ -70,7 +70,7 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
           size: 'large',
           type: 'standard',
           text: 'continue_with',
-          shape: 'rectangular',
+          shape: 'pill',
           width: Math.min(containerRef.current.offsetWidth || 320, 400),
         });
       })
@@ -94,7 +94,7 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
           const { error } = await signInWithGoogle();
           if (error) onError?.(error.message);
         }}
-        className="inline-flex w-full items-center justify-center gap-3 rounded-xl border border-[#D7DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1F1F1F] shadow-sm transition-all hover:bg-[#F8FAFC] hover:border-[#C7CED9] disabled:cursor-not-allowed disabled:opacity-70"
+        className="inline-flex w-full items-center justify-center gap-3 rounded-full border border-[#D7DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1F1F1F] shadow-sm transition-all hover:bg-[#F8FAFC] hover:border-[#C7CED9] disabled:cursor-not-allowed disabled:opacity-70"
       >
         {disabled ? <Loader2 className="h-5 w-5 animate-spin text-[#5F6368]" /> : <GoogleIcon />}
         <span>Continue with Google</span>
