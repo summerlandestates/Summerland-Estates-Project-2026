@@ -71,7 +71,7 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
           type: 'standard',
           text: 'continue_with',
           shape: 'pill',
-          width: Math.min(containerRef.current.offsetWidth || 320, 400),
+          width: containerRef.current.offsetWidth || 400,
         });
       })
       .catch(() => {
@@ -105,7 +105,7 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
   return (
     <div
       ref={containerRef}
-      className={`flex w-full justify-center [&>div]:w-full ${disabled ? 'pointer-events-none opacity-70' : ''}`}
+      className={`flex w-full justify-center [&>div]:!w-full [&>div>div]:!w-full [&>div>div]:!max-w-none [&_iframe]:!w-full ${disabled ? 'pointer-events-none opacity-70' : ''}`}
     />
   );
 }
