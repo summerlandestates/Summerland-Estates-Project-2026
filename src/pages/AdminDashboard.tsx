@@ -95,10 +95,21 @@ export default function AdminDashboard() {
 
   const loadDashboard = async () => {
     try {
+      // Membership-application statuses live in auth user_metadata — the
+      // endpoint pages through all auth users, so fetch it ONCE and derive
+      // both counts + the pending list from the single response (it was
+      // previously fetched 3×, tripling the dashboard load time).
+      const appsPromise: Promise<any[]> = fetch('/api/admin-membership-applications')
+        .then((r) => (r.ok ? r.json() : { applications: [] }))
+        .then((j) => {
+          const arr = Array.isArray(j) ? j : j.applications || [];
+          return Array.isArray(arr) ? arr : [];
+        })
+        .catch(() => []);
+
       const [
         totalUsers,
-        pendingApplications,
-        approvedMembers,
+        apps,
         activePromoCodes,
         promoRedemptions,
         activeJobs,
@@ -106,24 +117,17 @@ export default function AdminDashboard() {
         newsletterSubscribers,
       ] = await Promise.all([
         countRows('profiles'),
-        // Membership-application statuses live in auth user_metadata — count
-        // from the same endpoint the Applications page uses.
-        fetch('/api/admin-membership-applications')
-          .then((r) => (r.ok ? r.json() : { applications: [] }))
-          .then((j) => (Array.isArray(j) ? j : j.applications || []))
-          .then((apps: any[]) => apps.filter((a) => a.status === 'pending').length)
-          .catch(() => 0),
-        fetch('/api/admin-membership-applications')
-          .then((r) => (r.ok ? r.json() : { applications: [] }))
-          .then((j) => (Array.isArray(j) ? j : j.applications || []))
-          .then((apps: any[]) => apps.filter((a) => a.status === 'approved').length)
-          .catch(() => 0),
+        appsPromise,
         countRows('promo_codes', (q) => q.eq('is_active', true)),
         countRows('user_promo_codes'),
         countRows('job_postings', (q) => q.eq('status', 'active')),
         countRows('events', (q) => q.gte('date', new Date().toISOString().split('T')[0])),
         countRows('newsletter_subscribers'),
       ]);
+
+      const pendingAppsAll = apps.filter((a) => a.status === 'pending');
+      const pendingApplications = pendingAppsAll.length;
+      const approvedMembers = apps.filter((a) => a.status === 'approved').length;
 
       setStats({
         totalUsers,
@@ -139,26 +143,17 @@ export default function AdminDashboard() {
       // Pending applications come from the same source as the Membership
       // Applications page (auth metadata), not profiles.status — the two were
       // disagreeing because approvals are written to user_metadata.
-      try {
-        const appsRes = await fetch('/api/admin-membership-applications');
-        const appsJson = appsRes.ok ? await appsRes.json() : { applications: [] };
-        const apps = (Array.isArray(appsJson) ? appsJson : appsJson.applications) || [];
-        const pendingList = (Array.isArray(apps) ? apps : [])
-          .filter((a: any) => a.status === 'pending')
-          .slice(0, 5)
-          .map((a: any) => ({
-            id: a.id,
-            email: a.email,
-            full_name: a.name || a.full_name,
-            tier: a.selectedTier || a.tier,
-            status: a.status,
-            profile_type: a.profileType || a.profile_type,
-            created_at: a.submittedDate || a.created_at,
-          }));
-        setPendingApps(pendingList);
-      } catch {
-        setPendingApps([]);
-      }
+      setPendingApps(
+        pendingAppsAll.slice(0, 5).map((a: any) => ({
+          id: a.id,
+          email: a.email,
+          full_name: a.name || a.full_name,
+          tier: a.selectedTier || a.tier,
+          status: a.status,
+          profile_type: a.profileType || a.profile_type,
+          created_at: a.submittedDate || a.created_at,
+        }))
+      );
 
       const { data: members } = await supabase
         .from('profiles')

@@ -33,6 +33,10 @@ function GoogleIcon() {
   );
 }
 
+// GIS initialize() must only run once per client_id — React StrictMode and
+// re-mounts otherwise trigger Google's "called multiple times" warning.
+let gsiInitializedFor: string | null = null;
+
 // Renders Google's official Identity Services button when VITE_GOOGLE_CLIENT_ID
 // is set — the consent popup then shows our app name/logo on our domain
 // instead of supabase.co. Falls back to the Supabase redirect OAuth flow.
@@ -49,7 +53,9 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
     loadGoogleGsi()
       .then(() => {
         if (cancelled || !containerRef.current) return;
-        window.google!.accounts!.id!.initialize({
+        if (gsiInitializedFor !== clientId) {
+          gsiInitializedFor = clientId;
+          window.google!.accounts!.id!.initialize({
           client_id: clientId,
           callback: async (response) => {
             if (!response.credential) {
@@ -63,15 +69,17 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
               return;
             }
             onSuccess?.();
-          },
-        });
+            },
+          });
+        }
+        containerRef.current.innerHTML = '';
         window.google!.accounts!.id!.renderButton(containerRef.current, {
           theme: 'outline',
           size: 'large',
           type: 'standard',
           text: 'continue_with',
           shape: 'pill',
-          width: containerRef.current.offsetWidth || 400,
+          width: 400,
         });
       })
       .catch(() => {
@@ -94,7 +102,7 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
           const { error } = await signInWithGoogle();
           if (error) onError?.(error.message);
         }}
-        className="inline-flex w-full items-center justify-center gap-3 rounded-full border border-[#D7DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1F1F1F] shadow-sm transition-all hover:bg-[#F8FAFC] hover:border-[#C7CED9] disabled:cursor-not-allowed disabled:opacity-70"
+        className="mx-auto inline-flex h-[44px] w-full max-w-[400px] items-center justify-center gap-3 rounded-full border border-[#DADCE0] bg-white px-6 text-sm font-medium text-[#1F1F1F] shadow-sm transition-all hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
       >
         {disabled ? <Loader2 className="h-5 w-5 animate-spin text-[#5F6368]" /> : <GoogleIcon />}
         <span>Continue with Google</span>
@@ -105,7 +113,7 @@ export default function GoogleSignIn({ onStart, onSuccess, onError, disabled = f
   return (
     <div
       ref={containerRef}
-      className={`flex w-full justify-center [&>div]:!w-full [&>div>div]:!w-full [&>div>div]:!max-w-none [&_iframe]:!w-full ${disabled ? 'pointer-events-none opacity-70' : ''}`}
+      className={`mx-auto flex w-full max-w-[400px] justify-center [&>div]:!w-full [&>div>div]:!w-full [&>div>div]:!max-w-none [&_iframe]:!w-full ${disabled ? 'pointer-events-none opacity-70' : ''}`}
     />
   );
 }
