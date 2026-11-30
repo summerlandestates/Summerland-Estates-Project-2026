@@ -40,7 +40,7 @@ export default function LinkedInSignIn({ onStart, onError, disabled = false }: L
       type="button"
       onClick={handleClick}
       disabled={disabled || pending}
-      className="flex h-[44px] w-full items-center justify-center gap-3 rounded-full border border-[#DADCE0] bg-white px-6 text-sm font-medium text-[#1F1F1F] shadow-sm transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
+      className="mx-auto flex h-[44px] w-full max-w-[400px] items-center justify-center gap-3 rounded-full border border-[#DADCE0] bg-white px-6 text-sm font-medium text-[#1F1F1F] shadow-sm transition hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-70"
     >
       {pending ? <Loader2 className="h-5 w-5 animate-spin text-gray-500" /> : <LinkedInIcon />}
       {pending ? 'Redirecting to LinkedIn…' : 'Continue with LinkedIn'}
