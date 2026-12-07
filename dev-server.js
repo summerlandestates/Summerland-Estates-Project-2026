@@ -44,7 +44,8 @@ app.use('/api/supa', async (req, res) => {
     //   ?path=rest&path=v1    [...path] catch-all injection (repeated params)
     //   ?path=rest/v1/x       catch-all injection (single param)
     //   ?route=rest/v1/x      [...route] catch-all injection
-    if (!path) {
+    if (!path || path === '/') {
+      path = '';
       const slashKey = [...params.keys()].find((k) => k.includes('/'));
       const rebuilt =
         params.get('__p') ||
