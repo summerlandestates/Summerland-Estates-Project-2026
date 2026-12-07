@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Calendar, Star, Mail, Share2, Bookmark, UserPlus, CheckCircle, BadgeCheck, Loader2, Users } from 'lucide-react';
+import { ArrowLeft, Calendar, Star, Mail, Share2, Bookmark, UserPlus, CheckCircle, BadgeCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -287,11 +287,32 @@ export default function ProfilePage() {
       <div className="min-h-screen bg-background">
         <NavBar currentPage="" />
         <main className="pt-32 pb-16">
-          <div className="container mx-auto px-8 max-w-4xl text-center">
-            <Loader2 className="w-12 h-12 mx-auto text-[#A89F91] animate-spin mb-4" />
-            <h1 className="text-2xl font-heading font-medium text-foreground">
-              Loading profile...
-            </h1>
+          <div className="container mx-auto px-8 max-w-7xl animate-pulse">
+            <div className="mb-6 h-4 w-64 rounded bg-muted" />
+            <div className="grid gap-8 lg:grid-cols-[360px_1fr]">
+              <div className="rounded-2xl border border-border bg-card p-6">
+                <div className="mx-auto mb-5 h-40 w-40 rounded-full bg-muted" />
+                <div className="mx-auto mb-3 h-5 w-2/3 rounded bg-muted" />
+                <div className="mx-auto mb-6 h-4 w-1/2 rounded bg-muted" />
+                <div className="space-y-3">
+                  <div className="h-4 rounded bg-muted" />
+                  <div className="h-4 w-4/5 rounded bg-muted" />
+                  <div className="h-11 rounded-xl bg-muted" />
+                  <div className="h-11 rounded-xl bg-muted" />
+                </div>
+              </div>
+              <div className="space-y-5">
+                <div className="h-6 w-1/3 rounded bg-muted" />
+                <div className="h-3 w-full rounded bg-muted" />
+                <div className="h-3 w-5/6 rounded bg-muted" />
+                <div className="h-3 w-2/3 rounded bg-muted" />
+                <div className="mt-8 h-6 w-1/4 rounded bg-muted" />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="h-24 rounded-2xl bg-muted" />
+                  <div className="h-24 rounded-2xl bg-muted" />
+                </div>
+              </div>
+            </div>
           </div>
         </main>
         <Footer />

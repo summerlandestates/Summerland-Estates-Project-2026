@@ -14,11 +14,13 @@ export interface DirectoryPage {
 export async function fetchDirectoryPage(
   filters: FilterState,
   page: number,
-  pageSize = 20
+  pageSize = 20,
+  sort?: string
 ): Promise<DirectoryPage> {
   const params = new URLSearchParams();
   params.set('page', String(page));
   params.set('pageSize', String(pageSize));
+  if (sort && sort !== 'newest') params.set('sort', sort);
 
   const q = (filters.searchQuery || '').trim();
   if (q) params.set('q', q);

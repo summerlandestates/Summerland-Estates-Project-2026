@@ -17,6 +17,52 @@ app.use((req, res, next) => {
   express.json()(req, res, next);
 });
 
+// ─── Same-origin Supabase proxy ────────────────────────────────────────────
+// Some client networks (corporate filters, ad blockers, broken DNS/CDN routes)
+// cannot reach *.supabase.co directly — every browser REST call times out.
+// Routing all supabase-js traffic through our own domain keeps data, auth and
+// storage working everywhere. The client's apikey + Authorization headers are
+// forwarded verbatim, so RLS behaves exactly like direct calls.
+const SUPA_PROXY_HOP_BY_HOP = new Set([
+  'host', 'connection', 'content-length', 'transfer-encoding', 'accept-encoding',
+]);
+app.use('/api/supa', async (req, res) => {
+  try {
+    if (!SUPABASE_URL) {
+      return res.status(500).json({ error: 'Supabase not configured' });
+    }
+    const suffix = req.originalUrl.replace(/^\/api\/supa/, '') || '/';
+    const headers = {};
+    for (const [key, value] of Object.entries(req.headers)) {
+      if (!SUPA_PROXY_HOP_BY_HOP.has(key.toLowerCase())) headers[key] = value;
+    }
+    let body;
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      body = req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0
+        ? JSON.stringify(req.body)
+        : req;
+    }
+    const upstream = await fetch(SUPABASE_URL + suffix, {
+      method: req.method,
+      headers,
+      body,
+      duplex: 'half',
+      redirect: 'manual',
+    });
+    res.status(upstream.status);
+    upstream.headers.forEach((value, key) => {
+      const lk = key.toLowerCase();
+      if (!['transfer-encoding', 'connection', 'content-length', 'content-encoding'].includes(lk)) {
+        res.setHeader(key, value);
+      }
+    });
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch (error) {
+    console.error('Supabase proxy error:', error);
+    res.status(502).json({ error: 'Upstream request failed' });
+  }
+});
+
 if (!process.env.STRIPE_SECRET_KEY) {
   console.error('❌ ERROR: STRIPE_SECRET_KEY not found in .env file');
   process.exit(1);
@@ -999,10 +1045,19 @@ app.get('/api/directory', async (req, res) => {
     }
 
     // Stable ordering — created_at alone ties constantly on bulk imports and
-    // reshuffles pages; id breaks ties deterministically.
-    query = query
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false });
+    // reshuffles pages; id breaks ties deterministically. `sort` lets the UI
+    // offer Newest / Oldest / Name A–Z / Name Z–A (text searches keep
+    // relevance ranking regardless — applied after this fetch).
+    const sort = String(req.query.sort || 'newest');
+    if (sort === 'oldest') {
+      query = query.order('created_at', { ascending: true }).order('id', { ascending: true });
+    } else if (sort === 'name_asc') {
+      query = query.order('name', { ascending: true }).order('id', { ascending: true });
+    } else if (sort === 'name_desc') {
+      query = query.order('name', { ascending: false }).order('id', { ascending: true });
+    } else {
+      query = query.order('created_at', { ascending: false }).order('id', { ascending: false });
+    }
 
     let data, error, count;
     if (q) {
@@ -2145,7 +2200,8 @@ app.post('/api/track-profile-view', async (req, res) => {
       .maybeSingle();
 
     if (profileError || !profile) {
-      return res.status(404).json({ error: 'Profile not found' });
+      // Imported directory profiles have no account yet — skip silently
+      return res.json({ success: true, skipped: true, viewRecorded: false });
     }
 
     const ownerEmail = profile.email;

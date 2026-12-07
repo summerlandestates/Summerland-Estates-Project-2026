@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import NavBar from '../components/NavBar';
 import Footer from '../components/Footer';
 import SEOHead from '../components/SEOHead';
-import NativeAd from '../components/NativeAd';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import {
@@ -17,14 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import DirectoryGrid from '../components/DirectoryGrid';
-import { Search, Filter, Grid, List, X, Users, Loader2 } from 'lucide-react';
+import { Search, Grid, List, X, Users, ChevronDown } from 'lucide-react';
 import { fetchDirectoryPage } from '../lib/directoryApi';
 import { getBlockedIds } from '../components/BlockUserButton';
 import { languages } from '../data/profileOptions';
@@ -60,6 +52,131 @@ const comfortWithOptions = [
   'Live-In',
 ];
 
+const categoryOptions = [
+  { value: 'all', label: 'All Categories' },
+  { value: 'staff', label: 'Professionals' },
+  { value: 'business', label: 'Service Providers' },
+  { value: 'agency', label: 'Agencies' },
+];
+
+const sortOptions = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'oldest', label: 'Oldest' },
+  { value: 'name_asc', label: 'Name (A–Z)' },
+  { value: 'name_desc', label: 'Name (Z–A)' },
+];
+
+// Pill dropdown for the top filter bar — opens a panel, closes on
+// click-outside / Escape. Selections apply instantly.
+function FilterDropdown({
+  label,
+  activeCount = 0,
+  alignRight = false,
+  widthClass = 'w-64',
+  children,
+}: {
+  label: string;
+  activeCount?: number;
+  alignRight?: boolean;
+  widthClass?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+          activeCount > 0
+            ? 'border-[#A89F91] bg-[#A89F91]/10 text-foreground'
+            : 'border-border bg-background text-foreground hover:border-[#A89F91]/60'
+        }`}
+      >
+        {label}
+        {activeCount > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#A89F91] px-1.5 text-xs text-white">
+            {activeCount}
+          </span>
+        )}
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div
+          className={`absolute z-40 mt-2 ${widthClass} rounded-xl border border-border bg-card p-4 shadow-xl ${
+            alignRight ? 'right-0' : 'left-0'
+          }`}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Small radio-style option row used inside single-select dropdowns.
+function DropdownOption({
+  selected,
+  onSelect,
+  children,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+        selected ? 'bg-[#A89F91]/15 font-medium text-foreground' : 'text-foreground hover:bg-muted'
+      }`}
+    >
+      <span
+        className={`h-3.5 w-3.5 rounded-full border-2 ${
+          selected ? 'border-[#A89F91] bg-[#A89F91]' : 'border-muted-foreground/40'
+        }`}
+      />
+      {children}
+    </button>
+  );
+}
+
+// Removable chip shown under the filter bar for each active filter.
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A89F91]/15 px-3 py-1 text-xs font-medium text-foreground">
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-[#A89F91]/30 hover:text-foreground"
+        aria-label={`Remove ${label} filter`}
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
 export default function SearchPage() {
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
@@ -67,7 +184,7 @@ export default function SearchPage() {
   const [total, setTotal] = useState(0);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [currentPage, setCurrentPage] = useState(1);
-  const [showFilters, setShowFilters] = useState(true);
+  const [sortBy, setSortBy] = useState('newest');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [userTier, setUserTier] = useState<PricingTier | undefined>(undefined);
@@ -124,7 +241,7 @@ export default function SearchPage() {
         setError(null);
         const blocked = new Set(getBlockedIds());
         const merged: FilterState = { ...filters, searchQuery: searchQuery || filters.searchQuery };
-        const res = await fetchDirectoryPage(merged, currentPage, itemsPerPage);
+        const res = await fetchDirectoryPage(merged, currentPage, itemsPerPage, sortBy);
         setListings(res.items.filter((l) => !blocked.has(l.id) && !blocked.has(l.slug)));
         setTotal(res.total);
       } catch (err: any) {
@@ -136,7 +253,13 @@ export default function SearchPage() {
     }, 300);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, searchQuery, currentPage]);
+  }, [filters, searchQuery, currentPage, sortBy]);
+
+  // Any change to the result set goes back to page 1 — otherwise picking a
+  // filter while deep in pagination lands on an empty page.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filters, searchQuery, sortBy]);
 
 
   const clearFilters = () => {
@@ -299,36 +422,176 @@ export default function SearchPage() {
             })()}
           </div>
 
-          {/* Filter Toggle & View Mode */}
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-4">
-              <Button
-                variant="outline"
-                onClick={() => setShowFilters(!showFilters)}
-                className="border-[#A89F91] text-[#A89F91] hover:bg-[#A89F91]/10"
-              >
-                <Filter className="w-4 h-4 mr-2" />
-                Filters
-                {activeFilterCount > 0 && (
-                  <Badge className="ml-2 bg-[#A89F91] text-white">{activeFilterCount}</Badge>
-                )}
-              </Button>
-              {activeFilterCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearFilters}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  Clear all
-                </Button>
-              )}
-            </div>
+          {/* Top filter bar — pill dropdowns + sort + view toggle */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <FilterDropdown label="Category" activeCount={filters.category !== 'all' ? 1 : 0}>
+              <div className="space-y-1">
+                {categoryOptions.map((opt) => (
+                  <DropdownOption
+                    key={opt.value}
+                    selected={filters.category === opt.value}
+                    onSelect={() =>
+                      setFilters((prev) => ({ ...prev, category: opt.value, title: '', titles: [] }))
+                    }
+                  >
+                    {opt.label}
+                  </DropdownOption>
+                ))}
+              </div>
+            </FilterDropdown>
 
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-muted-foreground">
-                {total} results
-              </span>
+            {filters.category !== 'agency' && (
+              <FilterDropdown label="Services" activeCount={filters.titles?.length || 0} widthClass="w-80">
+                <ServiceCategoryPicker
+                  selected={filters.titles || []}
+                  onChange={(values) => setFilters((prev) => ({ ...prev, titles: values }))}
+                  placeholder="All services — select one or more"
+                />
+              </FilterDropdown>
+            )}
+
+            <FilterDropdown label="Location" activeCount={filters.location ? 1 : 0} widthClass="w-72">
+              <LocationAutocomplete
+                placeholder="City, state, or ZIP..."
+                value={filters.location || ''}
+                onLocationSelect={(loc) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    location: [loc.city, loc.state].filter(Boolean).join(', ') || loc.formattedAddress,
+                  }))
+                }
+                onTextChange={(text) => setFilters((prev) => ({ ...prev, location: text }))}
+              />
+            </FilterDropdown>
+
+            <FilterDropdown label="Experience" activeCount={filters.yearsExperience ? 1 : 0}>
+              <div className="space-y-1">
+                <DropdownOption
+                  selected={!filters.yearsExperience}
+                  onSelect={() => setFilters((prev) => ({ ...prev, yearsExperience: '' }))}
+                >
+                  Any Experience
+                </DropdownOption>
+                {experienceOptions.map((opt) => (
+                  <DropdownOption
+                    key={opt.value}
+                    selected={filters.yearsExperience === opt.value}
+                    onSelect={() => setFilters((prev) => ({ ...prev, yearsExperience: opt.value }))}
+                  >
+                    {opt.label}
+                  </DropdownOption>
+                ))}
+              </div>
+            </FilterDropdown>
+
+            <FilterDropdown label="Language" activeCount={filters.language ? 1 : 0}>
+              <div className="max-h-60 space-y-1 overflow-y-auto">
+                <DropdownOption
+                  selected={!filters.language}
+                  onSelect={() => setFilters((prev) => ({ ...prev, language: '' }))}
+                >
+                  Any Language
+                </DropdownOption>
+                {languages.map((lang) => (
+                  <DropdownOption
+                    key={lang}
+                    selected={filters.language === lang}
+                    onSelect={() => setFilters((prev) => ({ ...prev, language: lang }))}
+                  >
+                    {lang}
+                  </DropdownOption>
+                ))}
+              </div>
+            </FilterDropdown>
+
+            <FilterDropdown
+              label="Certifications"
+              activeCount={filters.certifications?.length || 0}
+              alignRight
+            >
+              <div className="max-h-60 space-y-2 overflow-y-auto">
+                {['CPR / AED', 'First Aid', 'Food Handler', 'ServSafe', 'Butler Certification', 'Newborn Care Specialist', 'CDL'].map((cert) => (
+                  <div key={cert} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={`cert-${cert}`}
+                      checked={filters.certifications?.includes(cert)}
+                      onCheckedChange={() => toggleCertification(cert)}
+                    />
+                    <Label htmlFor={`cert-${cert}`} className="text-sm cursor-pointer">{cert}</Label>
+                  </div>
+                ))}
+              </div>
+            </FilterDropdown>
+
+            <FilterDropdown
+              label="Comfort With"
+              activeCount={filters.comfortWith?.length || 0}
+              alignRight
+            >
+              <div className="space-y-2">
+                {comfortWithOptions.map((comfort) => (
+                  <div key={comfort} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={`comfort-${comfort}`}
+                      checked={filters.comfortWith?.includes(comfort)}
+                      onCheckedChange={() => toggleComfortWith(comfort)}
+                    />
+                    <Label htmlFor={`comfort-${comfort}`} className="text-sm cursor-pointer">{comfort}</Label>
+                  </div>
+                ))}
+              </div>
+            </FilterDropdown>
+
+            <FilterDropdown
+              label="Requirements"
+              activeCount={[filters.verifiedOnly, filters.willingDrugTest, filters.hasCar].filter(Boolean).length}
+              alignRight
+            >
+              <div className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="verifiedOnly"
+                    checked={filters.verifiedOnly}
+                    onCheckedChange={(checked) => setFilters((prev) => ({ ...prev, verifiedOnly: !!checked }))}
+                  />
+                  <Label htmlFor="verifiedOnly" className="text-sm cursor-pointer">Verified Only</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="willingDrugTest"
+                    checked={filters.willingDrugTest}
+                    onCheckedChange={(checked) => setFilters((prev) => ({ ...prev, willingDrugTest: !!checked }))}
+                  />
+                  <Label htmlFor="willingDrugTest" className="text-sm cursor-pointer">Willing to Drug Test</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="hasCar"
+                    checked={filters.hasCar}
+                    onCheckedChange={(checked) => setFilters((prev) => ({ ...prev, hasCar: !!checked }))}
+                  />
+                  <Label htmlFor="hasCar" className="text-sm cursor-pointer">Has Car &amp; Insurance</Label>
+                </div>
+              </div>
+            </FilterDropdown>
+
+            <div className="ml-auto flex flex-wrap items-center gap-3">
+              <span className="text-sm text-muted-foreground">{total.toLocaleString()} results</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm text-muted-foreground">Sort</span>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="h-9 w-36 bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sortOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="flex border border-border rounded-lg overflow-hidden">
                 <Button
                   variant={viewMode === 'grid' ? 'default' : 'ghost'}
@@ -350,201 +613,88 @@ export default function SearchPage() {
             </div>
           </div>
 
-          <div className="flex flex-col lg:flex-row gap-8 min-w-0">
-            {/* Filters Sidebar */}
-            {showFilters && (
-              <div className="w-full lg:w-80 flex-shrink-0">
-                <Card className="p-6 bg-card sticky top-32">
-                  <h3 className="text-lg font-heading font-semibold text-foreground mb-4">
-                    Filter Results
-                  </h3>
+          {/* Active filter chips */}
+          {activeFilterCount > 0 && (
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              {filters.category !== 'all' && (
+                <FilterChip
+                  label={categoryOptions.find((c) => c.value === filters.category)?.label || filters.category}
+                  onRemove={() => setFilters((prev) => ({ ...prev, category: 'all' }))}
+                />
+              )}
+              {(filters.titles || []).map((t) => (
+                <FilterChip
+                  key={`title-${t}`}
+                  label={t}
+                  onRemove={() =>
+                    setFilters((prev) => ({ ...prev, titles: (prev.titles || []).filter((x) => x !== t) }))
+                  }
+                />
+              ))}
+              {filters.location && (
+                <FilterChip label={filters.location} onRemove={() => setFilters((prev) => ({ ...prev, location: '' }))} />
+              )}
+              {filters.yearsExperience && (
+                <FilterChip
+                  label={experienceOptions.find((o) => o.value === filters.yearsExperience)?.label || filters.yearsExperience}
+                  onRemove={() => setFilters((prev) => ({ ...prev, yearsExperience: '' }))}
+                />
+              )}
+              {filters.language && (
+                <FilterChip label={filters.language} onRemove={() => setFilters((prev) => ({ ...prev, language: '' }))} />
+              )}
+              {(filters.certifications || []).map((cert) => (
+                <FilterChip key={`cert-${cert}`} label={cert} onRemove={() => toggleCertification(cert)} />
+              ))}
+              {(filters.comfortWith || []).map((c) => (
+                <FilterChip key={`comfort-${c}`} label={c} onRemove={() => toggleComfortWith(c)} />
+              ))}
+              {filters.verifiedOnly && (
+                <FilterChip label="Verified Only" onRemove={() => setFilters((prev) => ({ ...prev, verifiedOnly: false }))} />
+              )}
+              {filters.willingDrugTest && (
+                <FilterChip label="Willing to Drug Test" onRemove={() => setFilters((prev) => ({ ...prev, willingDrugTest: false }))} />
+              )}
+              {filters.hasCar && (
+                <FilterChip label="Has Car & Insurance" onRemove={() => setFilters((prev) => ({ ...prev, hasCar: false }))} />
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                Clear all
+              </Button>
+            </div>
+          )}
 
-                  <Accordion type="multiple" defaultValue={['category', 'location', 'availability']} className="space-y-2">
-                    {/* Category */}
-                    <AccordionItem value="category" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Category</AccordionTrigger>
-                      <AccordionContent>
-                        <Select
-                          value={filters.category}
-                          onValueChange={(value) => setFilters(prev => ({ ...prev, category: value, title: '', titles: [] }))}
-                        >
-                          <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="All Categories" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">All Categories</SelectItem>
-                            <SelectItem value="staff">Professionals</SelectItem>
-                            <SelectItem value="business">Service Providers</SelectItem>
-                            <SelectItem value="agency">Agencies</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Services — 167-category catalog, multi-select */}
-                    {filters.category !== 'agency' && (
-                    <AccordionItem value="title" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Services</AccordionTrigger>
-                      <AccordionContent>
-                        <ServiceCategoryPicker
-                          selected={filters.titles || []}
-                          onChange={(values) => setFilters(prev => ({ ...prev, titles: values }))}
-                          placeholder="All services — select one or more"
-                        />
-                      </AccordionContent>
-                    </AccordionItem>
-                    )}
-
-                    {/* Location */}
-                    <AccordionItem value="location" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Location</AccordionTrigger>
-                      <AccordionContent>
-                        <LocationAutocomplete
-                          placeholder="City, state, or ZIP..."
-                          value={filters.location || ''}
-                          defaultValue={filters.location || ''}
-                          onLocationSelect={(loc) =>
-                            setFilters(prev => ({
-                              ...prev,
-                              location: [loc.city, loc.state].filter(Boolean).join(', ') || loc.formattedAddress,
-                            }))
-                          }
-                          onTextChange={(text) => setFilters(prev => ({ ...prev, location: text }))}
-                        />
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Availability */}
-                    <AccordionItem value="availability" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Availability</AccordionTrigger>
-                      <AccordionContent className="space-y-3">
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="verifiedOnly"
-                            checked={filters.verifiedOnly}
-                            onCheckedChange={(checked) => setFilters(prev => ({ ...prev, verifiedOnly: !!checked }))}
-                          />
-                          <Label htmlFor="verifiedOnly" className="text-sm cursor-pointer">Verified Only</Label>
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Experience */}
-                    <AccordionItem value="experience" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Years Experience</AccordionTrigger>
-                      <AccordionContent>
-                        <Select
-                          value={filters.yearsExperience || ''}
-                          onValueChange={(value) => setFilters(prev => ({ ...prev, yearsExperience: value }))}
-                        >
-                          <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="Any Experience" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Any Experience</SelectItem>
-                            {experienceOptions.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Language */}
-                    <AccordionItem value="language" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Language</AccordionTrigger>
-                      <AccordionContent>
-                        <Select
-                          value={filters.language || ''}
-                          onValueChange={(value) => setFilters(prev => ({ ...prev, language: value }))}
-                        >
-                          <SelectTrigger className="bg-background">
-                            <SelectValue placeholder="Any Language" />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-[300px]">
-                            <SelectItem value="all">Any Language</SelectItem>
-                            {languages.map((lang) => (
-                              <SelectItem key={lang} value={lang}>{lang}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Requirements */}
-                    <AccordionItem value="verification" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Requirements</AccordionTrigger>
-                      <AccordionContent className="space-y-3">
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="willingDrugTest"
-                            checked={filters.willingDrugTest}
-                            onCheckedChange={(checked) => setFilters(prev => ({ ...prev, willingDrugTest: !!checked }))}
-                          />
-                          <Label htmlFor="willingDrugTest" className="text-sm cursor-pointer">Willing to Drug Test</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="hasCar"
-                            checked={filters.hasCar}
-                            onCheckedChange={(checked) => setFilters(prev => ({ ...prev, hasCar: !!checked }))}
-                          />
-                          <Label htmlFor="hasCar" className="text-sm cursor-pointer">Has Car & Insurance</Label>
-                        </div>
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Comfort With */}
-                    <AccordionItem value="comfortWith" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Comfortable With</AccordionTrigger>
-                      <AccordionContent className="space-y-2">
-                        {comfortWithOptions.map((comfort) => (
-                          <div key={comfort} className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`comfort-${comfort}`}
-                              checked={filters.comfortWith?.includes(comfort)}
-                              onCheckedChange={() => toggleComfortWith(comfort)}
-                            />
-                            <Label htmlFor={`comfort-${comfort}`} className="text-sm cursor-pointer">{comfort}</Label>
-                          </div>
-                        ))}
-                      </AccordionContent>
-                    </AccordionItem>
-
-                    {/* Certifications */}
-                    <AccordionItem value="certifications" className="border-b border-border">
-                      <AccordionTrigger className="text-sm font-medium">Certifications</AccordionTrigger>
-                      <AccordionContent className="space-y-2 max-h-[200px] overflow-y-auto">
-                        {['CPR / AED', 'First Aid', 'Food Handler', 'ServSafe', 'Butler Certification', 'Newborn Care Specialist', 'CDL'].map((cert) => (
-                          <div key={cert} className="flex items-center space-x-2">
-                            <Checkbox
-                              id={`cert-${cert}`}
-                              checked={filters.certifications?.includes(cert)}
-                              onCheckedChange={() => toggleCertification(cert)}
-                            />
-                            <Label htmlFor={`cert-${cert}`} className="text-sm cursor-pointer">{cert}</Label>
-                          </div>
-                        ))}
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
-                </Card>
-
-                {/* Sponsored Content */}
-                <div className="mt-6">
-                  <NativeAd position="sidebar" />
-                </div>
-              </div>
-            )}
-
-            {/* Results Grid — min-w-0 keeps long content inside the flex row
-                so the page never scrolls horizontally. */}
-            <div className="flex-1 min-w-0">
+          {/* Results — full width */}
+          <div className="min-w-0">
               {loading ? (
-                <Card className="p-12 text-center">
-                  <Loader2 className="w-12 h-12 mx-auto text-[#A89F91] animate-spin mb-4" />
-                  <h3 className="text-lg font-medium">Loading profiles...</h3>
-                </Card>
+                <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-4'}>
+                  {Array.from({ length: itemsPerPage }).map((_, i) =>
+                    viewMode === 'grid' ? (
+                      <div key={i} className="animate-pulse rounded-2xl border border-border bg-card p-6">
+                        <div className="mx-auto mb-4 h-24 w-24 rounded-full bg-muted" />
+                        <div className="mx-auto mb-2 h-4 w-2/3 rounded bg-muted" />
+                        <div className="mx-auto mb-5 h-3 w-1/2 rounded bg-muted" />
+                        <div className="space-y-2">
+                          <div className="h-3 rounded bg-muted" />
+                          <div className="h-3 w-4/5 rounded bg-muted" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div key={i} className="flex animate-pulse items-center gap-4 rounded-2xl border border-border bg-card p-5">
+                        <div className="h-16 w-16 flex-shrink-0 rounded-full bg-muted" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-4 w-1/3 rounded bg-muted" />
+                          <div className="h-3 w-1/2 rounded bg-muted" />
+                        </div>
+                      </div>
+                    )
+                  )}
+                </div>
               ) : error ? (
                 <Card className="p-12 text-center">
                   <Users className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
@@ -581,7 +731,6 @@ export default function SearchPage() {
                   isPublicView={isPublicView}
                 />
               )}
-            </div>
           </div>
         </div>
       </main>

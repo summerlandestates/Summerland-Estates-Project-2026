@@ -280,8 +280,23 @@ export default function JobDetailPage() {
       <div className="min-h-screen bg-background">
         <NavBar currentPage="" />
         <main className="pt-32 pb-16">
-          <div className="container mx-auto px-4 flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-[#A89F91]" />
+          <div className="container mx-auto max-w-4xl px-4 animate-pulse">
+            <div className="mb-6 h-4 w-40 rounded bg-muted" />
+            <div className="rounded-2xl border border-border bg-card p-8">
+              <div className="mb-4 h-8 w-2/3 rounded bg-muted" />
+              <div className="mb-6 flex gap-3">
+                <div className="h-6 w-24 rounded-full bg-muted" />
+                <div className="h-6 w-28 rounded-full bg-muted" />
+                <div className="h-6 w-20 rounded-full bg-muted" />
+              </div>
+              <div className="space-y-3">
+                <div className="h-3 rounded bg-muted" />
+                <div className="h-3 w-5/6 rounded bg-muted" />
+                <div className="h-3 w-4/6 rounded bg-muted" />
+                <div className="h-3 w-3/6 rounded bg-muted" />
+              </div>
+              <div className="mt-8 h-11 w-44 rounded-xl bg-muted" />
+            </div>
           </div>
         </main>
         <Footer />
