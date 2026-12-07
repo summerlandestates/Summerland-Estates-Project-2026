@@ -11,33 +11,36 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ArrowRight, BriefcaseBusiness, Search, Sparkles, Loader2 } from 'lucide-react';
-import { fetchListings } from '../utils/listings';
+import { fetchDirectoryPage } from '../lib/directoryApi';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkMeteredAccess, recordAdvancedSearchUse } from '@/lib/usage';
 import UpgradePromptDialog from '@/components/UpgradePromptDialog';
 import { supabase } from '@/lib/supabase';
-import { parseSearchIntent, intentScore } from '../lib/searchIntent';
 import { getBlockedIds } from '../components/BlockUserButton';
 import type { Listing, FilterState, PricingTier } from '../types';
 
 const homepageCollections = [
   {
     title: 'Private Chef',
+    query: 'private chef',
     image: '/images/private-chef.jpg',
     tags: ['Household Staff', 'Estate Managers', 'Housekeepers', 'Private Chefs', 'Butlers'],
   },
   {
     title: 'Housekeeping',
+    query: 'housekeeping',
     image: '/images/housekeeping.jpg',
     tags: ['Lifestyle & Personal', 'Personal Assistants', 'Nannies', 'Companions'],
   },
   {
     title: 'Masseuse',
+    query: 'massage therapist',
     image: '/images/Masseuse.jpg',
     tags: ['Specialty', 'Yacht Crew', 'Equestrian Staff', 'Stylists', 'Travel Companions'],
   },
   {
     title: 'Security',
+    query: 'security',
     image: '/images/security.jpg',
     tags: ['Operations & Property', 'Property Managers', 'Maintenance Specialists', 'Security'],
   },
@@ -45,8 +48,8 @@ const homepageCollections = [
 
 export default function DirectoryPage() {
   const navigate = useNavigate();
-  const [allListings, setAllListings] = useState<Listing[]>([]);
   const [filteredListings, setFilteredListings] = useState<Listing[]>([]);
+  const [previewFilters, setPreviewFilters] = useState<FilterState | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const { user } = useAuth();
   const [userTier, setUserTier] = useState<PricingTier | undefined>(undefined);
@@ -66,22 +69,32 @@ export default function DirectoryPage() {
       setUserTier(tier);
     }
 
-    const loadListings = async () => {
+  }, []);
+
+  // Homepage preview — server-side via /api/directory (60k+ rows live in the
+  // table; nothing is downloaded wholesale anymore).
+  useEffect(() => {
+    const loadPreview = async () => {
       try {
         setLoading(true);
         const blocked = new Set(getBlockedIds());
-        const data = (await fetchListings()).filter((l: Listing) => !blocked.has(l.id) && !blocked.has(l.slug));
-        setAllListings(data);
-        setFilteredListings(data);
+        // Rotate the preview daily so the homepage isn't always the same
+        // newest 20 profiles (62k rows → ~3,100 pages of 20).
+        const day = Math.floor(Date.now() / 86400000);
+        const previewPage = previewFilters ? 1 : (day % 200) + 1;
+        const res = await fetchDirectoryPage(previewFilters || {
+          searchQuery: '', category: 'all', location: '',
+          availableNow: false, verifiedOnly: false, profileStatus: 'all',
+        }, previewPage, 20);
+        setFilteredListings(res.items.filter((l) => !blocked.has(l.id) && !blocked.has(l.slug)));
       } catch (err: any) {
         console.error('Failed to load listings:', err);
       } finally {
         setLoading(false);
       }
     };
-
-    loadListings();
-  }, []);
+    loadPreview();
+  }, [previewFilters]);
 
   const handleAdvancedFilterUsed = async () => {
     if (!user || advancedMetered) return;
@@ -104,103 +117,12 @@ export default function DirectoryPage() {
   };
 
   const handleFilterChange = (filters: FilterState) => {
-    let filtered = [...allListings];
-
-    if (filters.searchQuery) {
-      const query = filters.searchQuery.toLowerCase();
-      const intent = parseSearchIntent(query);
-      filtered = filtered
-        .map((listing) => ({ listing, score: intentScore(listing, query, intent) }))
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((x) => x.listing);
-    }
-
-    if (filters.category && filters.category !== 'all') {
-      filtered = filtered.filter(
-        (listing) => listing.category.toLowerCase() === filters.category
-      );
-    }
-
-    if (filters.location) {
-      filtered = filtered.filter((listing) =>
-        listing.location.toLowerCase().includes(filters.location.toLowerCase())
-      );
-    }
-
-    if (filters.availableNow) {
-      filtered = filtered.filter((listing) => listing.availability);
-    }
-
-    if (filters.verifiedOnly) {
-      filtered = filtered.filter((listing) => listing.verified);
-    }
-
-    if (filters.profileStatus && filters.profileStatus !== 'all') {
-      filtered = filtered.filter((listing) => listing.profileStatus === filters.profileStatus);
-    }
-
-    // Multi-select service categories — match role, offered services, or skills
-    const selectedServices = filters.titles?.length
-      ? filters.titles
-      : filters.title
-        ? [filters.title]
-        : [];
-    if (selectedServices.length > 0) {
-      const wanted = selectedServices.map((s) => s.toLowerCase().replace(/-/g, ' '));
-      filtered = filtered.filter((listing) => {
-        const offered = (listing.servicesOffered || [])
-          .map((s: any) => (typeof s === 'string' ? s : s?.name || ''))
-          .join(' ')
-          .toLowerCase();
-        const haystack = [
-          listing.role,
-          offered,
-          (listing.skills || []).join(' '),
-          listing.bio,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .replace(/-/g, ' ');
-        return wanted.some((w) => haystack.includes(w));
-      });
-    }
-
-    if (filters.language) {
-      filtered = filtered.filter((listing) =>
-        listing.languages?.some((lang) => lang.toLowerCase().includes(filters.language!.replace(/-/g, ' ')))
-      );
-    }
-
-    if (filters.workAvailability) {
-      filtered = filtered.filter((listing) =>
-        listing.availability ||
-        listing.availabilityNotes?.toLowerCase().includes(filters.workAvailability!.replace(/-/g, ' '))
-      );
-    }
-
-    if (filters.yearsExperience) {
-      filtered = filtered.filter((listing) => {
-        const years = listing.experienceYears;
-        switch (filters.yearsExperience) {
-          case '0-2': return years >= 0 && years <= 2;
-          case '3-5': return years >= 3 && years <= 5;
-          case '6-10': return years >= 6 && years <= 10;
-          case '10+': return years > 10;
-          default: return true;
-        }
-      });
-    }
-
-    if (filters.hasCar) {
-      filtered = filtered.filter((listing) => listing.hasCarAndInsurance);
-    }
-
-    setFilteredListings(filtered);
+    // Server-side filtering — /api/directory re-queries Postgres.
+    setPreviewFilters(filters);
   };
 
   const handleResetFilters = () => {
-    setFilteredListings(allListings);
+    setPreviewFilters(null);
   };
 
   const handleCardClick = (slug: string, e?: React.MouseEvent) => {
@@ -210,7 +132,7 @@ export default function DirectoryPage() {
     navigate(`/profile/${slug}`);
   };
 
-  const directoryPreview = filteredListings.slice(0, 4);
+  const directoryPreview = filteredListings.slice(0, 20);
 
   const homepageSchema = {
     '@context': 'https://schema.org',
@@ -233,7 +155,7 @@ export default function DirectoryPage() {
       {
         '@type': 'ItemList',
         name: 'Featured Estate Professionals',
-        description: 'A curated selection of verified estate professionals and service providers.',
+        description: 'A curated selection of estate professionals and service providers.',
         url: 'https://summerlandestates.com',
         numberOfItems: directoryPreview.length,
         itemListElement: directoryPreview.map((listing, i) => ({
@@ -251,7 +173,7 @@ export default function DirectoryPage() {
     <div className="min-h-screen bg-[#f7f3ee] page-transition">
       <SEOHead
         title="Summerland Estates - Where Luxury Meets Trust"
-        description="A private network for trusted estate professionals and discreet households. Connect with verified private chefs, housekeepers, estate managers, and luxury service providers."
+        description="A private network for trusted estate professionals and discreet households. Connect with private chefs, housekeepers, estate managers, and luxury service providers."
         canonical="/"
         ogImage="https://summerlandestates.com/images/home-banner.jpg"
         schema={homepageSchema}
@@ -317,7 +239,12 @@ export default function DirectoryPage() {
 
               <div className="mt-8 grid auto-rows-fr gap-6 md:grid-cols-2 lg:grid-cols-4">
                 {homepageCollections.map((collection) => (
-                  <div key={collection.title} className="flex h-full flex-col gap-4">
+                  <button
+                    key={collection.title}
+                    type="button"
+                    onClick={() => navigate(`/search?q=${encodeURIComponent(collection.query)}`)}
+                    className="flex h-full flex-col gap-4 text-left cursor-pointer"
+                  >
                     <div className="group overflow-hidden rounded-[22px] border border-[#ddd3c6] bg-[#f5efe7] shadow-sm">
                       <div className="relative h-[190px]">
                         <img
@@ -346,8 +273,11 @@ export default function DirectoryPage() {
                           </li>
                         ))}
                       </ul>
+                      <p className="mt-3 text-xs font-medium text-[#6d7662] group-hover:text-[#23231f]">
+                        Browse {collection.title} professionals →
+                      </p>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </Card>
@@ -365,7 +295,7 @@ export default function DirectoryPage() {
                   Network Directory
                 </h2>
                 <p className="mx-auto mt-3 max-w-2xl text-base leading-7 text-[#6b665f] md:text-lg">
-                  Vetted professionals and trusted service providers. This homepage shows a curated preview, while the full directory remains available for deeper browsing.
+                  Professionals and trusted service providers. This homepage shows a curated preview, while the full directory remains available for deeper browsing.
                 </p>
               </div>
 

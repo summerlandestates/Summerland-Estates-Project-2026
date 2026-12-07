@@ -49,6 +49,16 @@ export default function AuthCallbackPage() {
           if (error) console.error('Auto-profile creation failed:', error);
         });
         sessionStorage.removeItem('authRedirect');
+        // Job-gated signups return straight to the job (Apply unlocked);
+        // everyone else continues into the join/application flow.
+        try {
+          const next = sessionStorage.getItem('post_auth_next');
+          if (next && next.startsWith('/') && !next.startsWith('//')) {
+            sessionStorage.removeItem('post_auth_next');
+            navigate(next, { replace: true });
+            return;
+          }
+        } catch {}
         navigate('/add-listing', { replace: true });
         return;
       }

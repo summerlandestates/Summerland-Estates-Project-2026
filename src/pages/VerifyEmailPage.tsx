@@ -128,7 +128,14 @@ export default function VerifyEmailPage() {
         toast.success('Email Verified!', {
           description: 'Your account has been verified successfully',
         });
-        setTimeout(() => navigate('/login'), 1000);
+        setTimeout(() => {
+          let dest = '/login';
+          try {
+            const next = sessionStorage.getItem('post_auth_next');
+            if (next) { sessionStorage.removeItem('post_auth_next'); dest = next; }
+          } catch {}
+          navigate(dest);
+        }, 1000);
       }
     } catch {
       toast.error('Verification Failed', {

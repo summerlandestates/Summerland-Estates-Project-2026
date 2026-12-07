@@ -92,12 +92,17 @@ async function main() {
 
   const rows = [];
   for (const file of FILES) {
+    // Filename hints type; mixed files (e.g. candidates-expansion-*.csv) get a
+    // per-row heuristic: business suffixes/keywords → company, else individual.
     const isCompany = /companies/i.test(file);
+    const isIndividual = /individuals/i.test(file);
+    const companyRe = /\b(llc|inc|corp|company|co\.|group|studio|services|enterprises|holdings|agency|associates|partners|team|crew|collective|solutions|systems|works|boutique|events?|provisions?)\b/i;
     const csv = parseCSV(fs.readFileSync(file, 'utf-8'));
     const hdr = csv[0].map((h) => h.trim());
     for (let i = 1; i < csv.length; i++) {
       const r = {}; hdr.forEach((h, j) => r[h] = csv[i][j] || '');
-      r._type = isCompany ? 'company' : 'individual';
+      r._type = isCompany ? 'company' : isIndividual ? 'individual'
+        : companyRe.test(r.business_or_name || '') ? 'company' : 'individual';
       r._file = `${file}#${i}`;
       rows.push(r);
     }

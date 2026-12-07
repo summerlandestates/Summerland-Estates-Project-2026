@@ -183,6 +183,8 @@ export interface Listing {
   availability: boolean;
   availabilityNotes?: string;
   approved?: boolean;
+  /** false = imported/unclaimed profile (owner hasn't verified it) */
+  claimed?: boolean;
   verified: boolean;
   bio: string;
   skills?: string[];

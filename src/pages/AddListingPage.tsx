@@ -1352,9 +1352,15 @@ export default function AddListingPage() {
                   <h2 className="text-2xl font-heading font-semibold text-foreground mb-3 tracking-tight">
                     Professional
                   </h2>
-                  <p className="text-muted-foreground text-sm mb-6 leading-relaxed flex-grow">
-                    Private estate professionals
+                  <p className="text-muted-foreground text-sm mb-4 leading-relaxed">
+                    Private estate professionals — chefs, housekeepers, nannies, drivers, and specialists.
                   </p>
+                  <ul className="text-left text-xs text-muted-foreground space-y-1.5 mb-6 flex-grow">
+                    <li>• Public profile in the directory</li>
+                    <li>• Apply to jobs &amp; service requests</li>
+                    <li>• Message households directly</li>
+                    <li>• Free to join — upgrade anytime</li>
+                  </ul>
                   <Button className="w-full bg-[#A89F91] hover:bg-[#8A8279] text-white px-8 py-4 rounded-xl">
                     {isCommunityOnly ? 'Select' : 'Apply'}
                   </Button>
@@ -1372,9 +1378,15 @@ export default function AddListingPage() {
                   <h2 className="text-2xl font-heading font-semibold text-foreground mb-3 tracking-tight">
                     Service Provider
                   </h2>
-                  <p className="text-muted-foreground text-sm mb-6 leading-relaxed flex-grow">
-                    Estate service businesses
+                  <p className="text-muted-foreground text-sm mb-4 leading-relaxed">
+                    Estate service businesses — landscaping, events, rentals, vendors, and firms.
                   </p>
+                  <ul className="text-left text-xs text-muted-foreground space-y-1.5 mb-6 flex-grow">
+                    <li>• Business profile with services &amp; portfolio</li>
+                    <li>• Post jobs and respond to requests</li>
+                    <li>• Team &amp; company details</li>
+                    <li>• Free to join — upgrade anytime</li>
+                  </ul>
                   <Button className="w-full bg-[#A89F91] hover:bg-[#8A8279] text-white px-8 py-4 rounded-xl">
                     {isCommunityOnly ? 'Select' : 'Apply'}
                   </Button>
@@ -1392,9 +1404,15 @@ export default function AddListingPage() {
                   <h2 className="text-2xl font-heading font-semibold text-foreground mb-3 tracking-tight">
                     Agency
                   </h2>
-                  <p className="text-muted-foreground text-sm mb-6 leading-relaxed flex-grow">
-                    Private placement agencies
+                  <p className="text-muted-foreground text-sm mb-4 leading-relaxed">
+                    Private placement &amp; staffing agencies serving estate households.
                   </p>
+                  <ul className="text-left text-xs text-muted-foreground space-y-1.5 mb-6 flex-grow">
+                    <li>• Agency profile with roster showcase</li>
+                    <li>• Place candidates &amp; post jobs</li>
+                    <li>• Manage multiple listings</li>
+                    <li>• Free to join — upgrade anytime</li>
+                  </ul>
                   <Button className="w-full bg-[#A89F91] hover:bg-[#8A8279] text-white px-8 py-4 rounded-xl">
                     {isCommunityOnly ? 'Select' : 'Apply'}
                   </Button>
@@ -1412,9 +1430,15 @@ export default function AddListingPage() {
                   <h2 className="text-2xl font-heading font-semibold text-foreground mb-3 tracking-tight">
                     Estates
                   </h2>
-                  <p className="text-muted-foreground text-sm mb-6 leading-relaxed flex-grow">
-                    Principals and hiring staff
+                  <p className="text-muted-foreground text-sm mb-4 leading-relaxed">
+                    Principals, family offices, and household hiring staff.
                   </p>
+                  <ul className="text-left text-xs text-muted-foreground space-y-1.5 mb-6 flex-grow">
+                    <li>• Post jobs &amp; service requests</li>
+                    <li>• Search the full professional directory</li>
+                    <li>• Hire directly — no placement fees</li>
+                    <li>• Free to join — upgrade anytime</li>
+                  </ul>
                   <Button className="w-full bg-[#A89F91] hover:bg-[#8A8279] text-white px-8 py-4 rounded-xl">
                     {isCommunityOnly ? 'Select' : 'Apply'}
                   </Button>
@@ -1871,10 +1895,9 @@ export default function AddListingPage() {
                             id="available_date"
                             name="available_date"
                             type="date"
-                            required
                             className="bg-background text-foreground border-border"
                           />
-                          <p className="text-xs text-muted-foreground">Shows "Available Now" if today or past, otherwise shows the date</p>
+                          <p className="text-xs text-muted-foreground">Leave blank if available now — otherwise the date shows on your profile</p>
                         </div>
 
                         <div className="space-y-2">

@@ -446,23 +446,6 @@ export default function JobPostingPage() {
                     </Label>
                   </div>
 
-                  <div className="flex items-center space-x-2">
-                    <Checkbox 
-                      id="holidays"
-                      checked={jobForm.employmentTypes.includes('holidays')}
-                      onCheckedChange={(checked) => {
-                        setJobForm(prev => ({
-                          ...prev,
-                          employmentTypes: checked 
-                            ? [...prev.employmentTypes, 'holidays']
-                            : prev.employmentTypes.filter(t => t !== 'holidays')
-                        }));
-                      }}
-                    />
-                    <Label htmlFor="holidays" className="text-foreground cursor-pointer">
-                      Holidays
-                    </Label>
-                  </div>
                 </div>
               </div>
 
@@ -877,7 +860,8 @@ export default function JobPostingPage() {
                   Post Job Listing
                 </Button>
                 <p className="text-sm text-muted-foreground text-center mt-4">
-                  By posting a job, you agree to our terms of service and privacy policy
+                  Posting a job is <span className="font-medium text-foreground">free</span> for Summerland Estates members.{' '}
+                  By posting, you agree to our terms of service and privacy policy.
                 </p>
               </div>
             </form>

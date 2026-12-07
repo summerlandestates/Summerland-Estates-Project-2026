@@ -36,7 +36,7 @@ function mapArray(raw: any): string[] {
   }
 }
 
-function mapListingFromRow(row: any, _index: number = 0): Listing {
+export function mapListingFromRow(row: any, _index: number = 0): Listing {
   const skills = (row.skills || []).map((s: any) => s.skill_name).filter(Boolean);
   const workHistory: WorkHistory[] = (row.work_history || []).map((wh: any) => ({
     jobTitle: wh.job_title || '',
@@ -135,6 +135,7 @@ function mapListingFromRow(row: any, _index: number = 0): Listing {
     photoHidden: row.photo_hidden === true,
     pricingTier: row.pricing_tier,
     approved: row.approved !== false,
+    claimed: row.claimed !== false,
     priorityListing: false,
     featuredOnHomepage: false,
     bookingCalendarEnabled: row.booking_enabled === true,

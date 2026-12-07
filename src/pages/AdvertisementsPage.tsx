@@ -19,7 +19,7 @@ export default function AdvertisementsPage() {
     {
       icon: Mail,
       title: 'Email Blast',
-      description: 'Reach our entire contact list with your message. Dedicated email to 8,500+ members.',
+      description: 'Reach our entire contact list with your message. Dedicated email to 62,000+ members.',
       price: '$12.99/email',
       action: 'Get Started',
       link: '/email-blast',
@@ -28,10 +28,10 @@ export default function AdvertisementsPage() {
     {
       icon: Instagram,
       title: 'Instagram Boost',
-      description: 'Feature your post on our Instagram account with 10K+ engaged followers.',
+      description: 'Feature your post on our Instagram account with our growing community of estate professionals.',
       price: '$24.99/post',
-      action: 'Coming Soon',
-      link: null,
+      action: 'Enquire',
+      link: '/contact',
       features: ['Story feature included', 'Hashtag exposure', 'Engagement boost', 'Save to highlights']
     },
     {
@@ -65,7 +65,7 @@ export default function AdvertisementsPage() {
       icon: Mail,
       title: 'Newsletter Sponsorship',
       price: 'From $49/month',
-      description: 'Exclusive sponsor of our weekly newsletter to 8,500+ members.',
+      description: 'Exclusive sponsor of our weekly newsletter to 62,000+ members.',
       benefits: [
         'Header banner placement',
         'Dedicated sponsor section',
@@ -136,7 +136,7 @@ export default function AdvertisementsPage() {
                   Reach Estate Professionals
                 </h1>
                 <p className="text-white/90 max-w-2xl mx-auto text-lg md:text-xl drop-shadow-md">
-                  Connect with our exclusive network of 8,500+ verified estate professionals, 
+                  Connect with our exclusive network of 62,000+ verified estate professionals, 
                   private service providers, and high-net-worth households.
                 </p>
               </div>
@@ -344,7 +344,7 @@ export default function AdvertisementsPage() {
                       <Users className="w-5 h-5 text-[#6d7662]" />
                       <div>
                         <p className="font-medium text-sm text-[#23231f]">All Members</p>
-                        <p className="text-xs text-[#6b665f]">8,500+ total subscribers</p>
+                        <p className="text-xs text-[#6b665f]">62,000+ total subscribers</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 p-3 bg-[#f8f4ee] rounded-lg">
@@ -387,7 +387,7 @@ export default function AdvertisementsPage() {
                   <Users className="h-6 w-6" />
                 </div>
               </div>
-              <p className="text-3xl font-bold text-[#6d7662] mb-1">8,500+</p>
+              <p className="text-3xl font-bold text-[#6d7662] mb-1">62,000+</p>
               <p className="text-sm text-[#6b665f]">Active Members</p>
             </Card>
             
@@ -398,8 +398,8 @@ export default function AdvertisementsPage() {
                   <Eye className="h-6 w-6" />
                 </div>
               </div>
-              <p className="text-3xl font-bold text-[#A89F91] mb-1">42%</p>
-              <p className="text-sm text-[#6b665f]">Avg. Open Rate</p>
+              <p className="text-3xl font-bold text-[#A89F91] mb-1">5</p>
+              <p className="text-sm text-[#6b665f]">Service Categories</p>
             </Card>
             
             <Card className="group relative overflow-hidden p-6 text-center border-[#e8dfd3] hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
@@ -409,8 +409,8 @@ export default function AdvertisementsPage() {
                   <Heart className="h-6 w-6" />
                 </div>
               </div>
-              <p className="text-3xl font-bold text-[#8B7355] mb-1">10K+</p>
-              <p className="text-sm text-[#6b665f]">Instagram Followers</p>
+              <p className="text-3xl font-bold text-[#8B7355] mb-1">50+</p>
+              <p className="text-sm text-[#6b665f]">States Covered</p>
             </Card>
             
             <Card className="group relative overflow-hidden p-6 text-center border-[#e8dfd3] hover:shadow-lg hover:-translate-y-1 transition-all duration-300">

@@ -96,10 +96,7 @@ Email: summerlandestates@summerlandestates.com</p>`,
       id: 'terms',
       title: 'Terms & Conditions',
       slug: 'terms',
-      content: `<h1>Terms & Conditions</h1>
-<p><strong>Last Updated:</strong> January 2025</p>
-
-<h2>1. Acceptance of Terms</h2>
+      content: `<h2>1. Acceptance of Terms</h2>
 <p>By accessing or using the Summerland Estates platform ("Service"), you agree to be bound by these Terms & Conditions. If you disagree with any part of the terms, you may not access the Service.</p>
 
 <h2>2. Description of Service</h2>
@@ -119,7 +116,7 @@ Email: summerlandestates@summerlandestates.com</p>`,
 </ul>
 
 <h2>5. Membership and Fees</h2>
-<p>Certain features require paid membership. Fees are as displayed on our pricing page. All payments are non-refundable unless otherwise stated.</p>
+<p>Certain features require paid membership. Fees are as displayed on our <a href="/pricing">pricing page</a>. All payments are non-refundable unless otherwise stated.</p>
 
 <h2>6. Verification</h2>
 <p>We offer optional identity verification services. While we strive for accuracy, we cannot guarantee the completeness or reliability of verification information.</p>
@@ -143,6 +140,60 @@ Email: summerlandestates@summerlandestates.com</p>`,
 <p>For any questions about these Terms, please contact us:<br>
 Email: summerlandestates@summerlandestates.com</p>`,
       metaDescription: 'Summerland Estates Terms & Conditions - Read our terms of service and user agreement.',
+      lastUpdated: new Date().toISOString(),
+      isPublished: true
+    },
+    {
+      id: 'cookies',
+      title: 'Cookie Policy',
+      slug: 'cookies',
+      content: `<h2>1. What Are Cookies</h2>
+<p>Cookies are small text files stored on your device when you visit our website. They help us remember your preferences, keep you signed in, and understand how the site is used.</p>
+
+<h2>2. How We Use Cookies</h2>
+<ul>
+<li><strong>Essential cookies:</strong> Required for sign-in, security, and basic site functionality.</li>
+<li><strong>Preference cookies:</strong> Remember settings such as your cookie consent choice and display preferences.</li>
+<li><strong>Analytics cookies:</strong> Help us understand site usage so we can improve the experience.</li>
+</ul>
+
+<h2>3. Managing Cookies</h2>
+<p>You can control or delete cookies through your browser settings. Please note that disabling essential cookies may prevent parts of the site from working correctly.</p>
+
+<h2>4. Contact Us</h2>
+<p>If you have questions about our use of cookies, contact us at:<br>
+Email: summerlandestates@summerlandestates.com</p>`,
+      metaDescription: 'Summerland Estates Cookie Policy - Learn how we use cookies and how to manage them.',
+      lastUpdated: new Date().toISOString(),
+      isPublished: true
+    },
+    {
+      id: 'standards',
+      title: 'Standards & Conduct',
+      slug: 'standards',
+      content: `<h2>1. Our Commitment</h2>
+<p>Summerland Estates is committed to maintaining a trusted, professional, and discreet network. Every member agrees to uphold the standards below.</p>
+
+<h2>2. Accurate Profiles</h2>
+<p>Members must provide truthful, current information about their qualifications, experience, services, and availability. Misrepresentation may result in removal from the directory.</p>
+
+<h2>3. Professional Conduct</h2>
+<ul>
+<li>Treat clients, households, and fellow professionals with respect and discretion.</li>
+<li>Honor commitments, arrive on time, and communicate proactively.</li>
+<li>Respect privacy — never share details about households, properties, or engagements without consent.</li>
+</ul>
+
+<h2>4. Safety & Compliance</h2>
+<ul>
+<li>Comply with all applicable laws, licenses, and insurance requirements for the services you offer.</li>
+<li>Background checks and references may be requested for verification purposes.</li>
+<li>Report suspicious activity or safety concerns to summerlandestates@summerlandestates.com.</li>
+</ul>
+
+<h2>5. Enforcement</h2>
+<p>We reserve the right to review, suspend, or remove any profile or listing that violates these standards, at our sole discretion.</p>`,
+      metaDescription: 'Summerland Estates Standards & Conduct - the community guidelines every member agrees to uphold.',
       lastUpdated: new Date().toISOString(),
       isPublished: true
     }

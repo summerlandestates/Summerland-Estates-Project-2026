@@ -27,6 +27,9 @@ interface LocationAutocompleteProps {
   placeholder?: string;
   className?: string;
   defaultValue?: string;
+  /** Controlled value — when provided, external resets (e.g. "Clear all
+   *  filters") update the visible input text too. */
+  value?: string;
 }
 
 export default function LocationAutocomplete({ 
@@ -34,9 +37,10 @@ export default function LocationAutocomplete({
   onTextChange,
   placeholder = "Enter city or address...",
   className = "",
-  defaultValue = ""
+  defaultValue = "",
+  value
 }: LocationAutocompleteProps) {
-  const [input, setInput] = useState(defaultValue);
+  const [input, setInput] = useState(value ?? defaultValue);
   const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -54,6 +58,17 @@ export default function LocationAutocomplete({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Keep the visible text in sync when the parent controls the value
+  // (filter resets, programmatic location sets). Typing echoes back the
+  // same string via onTextChange, so this never fights the user.
+  useEffect(() => {
+    if (value !== undefined && value !== input) {
+      setInput(value);
+      setSelectedLocation(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   useEffect(() => {
     const fetchPredictions = async () => {

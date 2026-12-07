@@ -30,6 +30,8 @@ interface Stats {
   activeJobs: number;
   upcomingEvents: number;
   newsletterSubscribers: number;
+  signupsToday: number;
+  signupsFromJobsToday: number;
 }
 
 interface Profile {
@@ -61,6 +63,8 @@ const initialStats: Stats = {
   activeJobs: 0,
   upcomingEvents: 0,
   newsletterSubscribers: 0,
+  signupsToday: 0,
+  signupsFromJobsToday: 0,
 };
 
 async function countRows(table: string, filter?: (q: any) => any): Promise<number> {
@@ -125,6 +129,11 @@ export default function AdminDashboard() {
         countRows('newsletter_subscribers'),
       ]);
 
+      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+      const todayApps = apps.filter((a) => a.created_at && new Date(a.created_at) >= todayStart);
+      const signupsToday = todayApps.length;
+      const signupsFromJobsToday = todayApps.filter((a) => a.signup_source === 'job_page').length;
+
       const pendingAppsAll = apps.filter((a) => a.status === 'pending');
       const pendingApplications = pendingAppsAll.length;
       const approvedMembers = apps.filter((a) => a.status === 'approved').length;
@@ -138,6 +147,8 @@ export default function AdminDashboard() {
         activeJobs,
         upcomingEvents,
         newsletterSubscribers,
+        signupsToday,
+        signupsFromJobsToday,
       });
 
       // Pending applications come from the same source as the Membership
@@ -249,6 +260,22 @@ export default function AdminDashboard() {
       iconBg: 'bg-indigo-100',
       iconColor: 'text-indigo-600',
       href: '/admin/newsletter',
+    },
+    {
+      label: 'Signups Today',
+      value: stats.signupsToday,
+      icon: TrendingUp,
+      iconBg: 'bg-emerald-100',
+      iconColor: 'text-emerald-600',
+      href: '/admin/users',
+    },
+    {
+      label: 'From Job Pages',
+      value: stats.signupsFromJobsToday,
+      icon: FileText,
+      iconBg: 'bg-amber-100',
+      iconColor: 'text-amber-600',
+      href: '/admin/users',
     },
   ];
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Calendar, Star, Mail, Share2, Bookmark, UserPlus, CheckCircle, BadgeCheck, Loader2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,8 @@ import { fetchListingBySlug, fetchListingById } from '../utils/listings';
 import { getVisibilityRules, formatNameForDisplay } from '@/utils/profileVisibility';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import type { Listing, PricingTier, Review } from '../types';
+import type { Listing, PricingTier, Review, FilterState } from '../types';
+import { fetchDirectoryPage } from '@/lib/directoryApi';
 
 export default function ProfilePage() {
   const { slug } = useParams();
@@ -55,6 +56,7 @@ export default function ProfilePage() {
   const [isSaved, setIsSaved] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
+  const [similarProfiles, setSimilarProfiles] = useState<Listing[]>([]);
   const [userTier, setUserTier] = useState<PricingTier | undefined>(undefined);
   const [isPublicView, setIsPublicView] = useState(true);
   
@@ -102,6 +104,29 @@ export default function ProfilePage() {
 
     loadListing();
   }, [slug]);
+
+  // "Also consider" — peers in the same niche so a profile visit becomes a
+  // shortlist (mockup section 4). Role text drives the relevance-ranked search.
+  useEffect(() => {
+    if (!listing?.role) return;
+    let cancelled = false;
+    fetchDirectoryPage(
+      { searchQuery: listing.role, category: 'all', location: '' } as FilterState,
+      1,
+      8
+    )
+      .then((res) => {
+        if (cancelled) return;
+        setSimilarProfiles(
+          res.items
+            .filter((l) => l.id !== listing.id && l.slug !== listing.slug)
+            .slice(0, 3)
+        );
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listing?.id]);
 
   useEffect(() => {
     if (!listing) return;
@@ -284,7 +309,7 @@ export default function ProfilePage() {
               Profile Not Found
             </h1>
             <Button
-              onClick={() => navigate('/')}
+              onClick={() => navigate('/search')}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               <ArrowLeft className="w-5 h-5 mr-2" />
@@ -666,17 +691,67 @@ export default function ProfilePage() {
       <main className="pt-32 pb-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
           <Button
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/search')}
             variant="ghost"
             className="mb-6 text-foreground hover:bg-muted"
           >
             <ArrowLeft className="w-5 h-5 mr-2" />
-            Back to Directory
+            Back to Search
           </Button>
+
+          {listing && (
+            <nav className="mb-4 text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+              <Link to="/search" className="hover:text-[#8A8279]">Directory</Link>
+              <span>/</span>
+              <Link to={`/search?q=${encodeURIComponent(listing.role || listing.category)}`} className="hover:text-[#8A8279]">
+                {listing.role || listing.category}
+              </Link>
+              {listing.location && (
+                <>
+                  <span>/</span>
+                  <Link to={`/search?q=${encodeURIComponent(listing.location)}`} className="hover:text-[#8A8279]">
+                    {listing.location}
+                  </Link>
+                </>
+              )}
+              <span>/</span>
+              <span className="text-foreground font-medium">{listing.name}</span>
+            </nav>
+          )}
+
+          {listing.claimed === false && (
+            <div className="mb-6 rounded-2xl border border-amber-300/60 bg-amber-50 px-5 py-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">Unclaimed Account</p>
+                  <p className="text-xs text-amber-800/80 mt-0.5">
+                    This profile was created by Summerland Estates from public information. The person or business named here has not verified it. Is this you? Claim it to edit, add a photo, and receive messages.
+                  </p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    className="rounded-full bg-[#A89F91] text-white hover:bg-[#948979]"
+                    onClick={() => navigate(`/claim-profile/${listing.slug || listing.id}`)}
+                  >
+                    Claim this profile
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full border-amber-400 text-amber-900 hover:bg-amber-100"
+                    onClick={() => navigate(`/claim-profile/${listing.slug || listing.id}?action=remove`)}
+                  >
+                    Remove this profile
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Sidebar - Profile Card (right column on desktop, like LinkedIn) */}
-            <div className="lg:col-span-1 lg:order-2">
+            <div className="lg:col-span-1 lg:order-1">
               <Card className="p-6 bg-card text-card-foreground shadow-lg border border-gray-100 rounded-2xl overflow-hidden">
                 <div className="relative mb-6">
                   {displayPhoto && !photoFailed ? (
@@ -737,11 +812,13 @@ export default function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="flex items-center text-foreground">
-                    <Star className="w-5 h-5 mr-2 fill-accent text-accent" />
-                    <span className="font-semibold">{averageRating}</span>
-                    <span className="text-muted-foreground ml-1">/5.0</span>
-                  </div>
+                  {(listing.reviews?.length ?? 0) > 0 && (
+                    <div className="flex items-center text-foreground">
+                      <Star className="w-5 h-5 mr-2 fill-accent text-accent" />
+                      <span className="font-semibold">{averageRating}</span>
+                      <span className="text-muted-foreground ml-1">/5.0</span>
+                    </div>
+                  )}
 
                   {visibilityRules.canViewLocation && (
                     <MapLocationLink
@@ -758,7 +835,7 @@ export default function ProfilePage() {
                     </div>
                   )}
 
-                  {listing.availability && (
+                  {listing.availability && listing.claimed !== false && (
                     <div className="flex items-center gap-1.5 text-sm font-medium text-green-700">
                       <span className="w-2 h-2 bg-green-500 rounded-full" />
                       Available now
@@ -778,6 +855,15 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="mt-8 space-y-3">
+                  {listing.claimed === false ? (
+                    <Button
+                      onClick={() => navigate(`/claim-profile/${listing.slug || listing.id}`)}
+                      className="w-full bg-[#A89F91] text-white hover:bg-[#948979]"
+                    >
+                      <BadgeCheck className="w-5 h-5 mr-2" />
+                      Claim to message
+                    </Button>
+                  ) : (
                   <Button
                     onClick={handleSendMessage}
                     className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
@@ -785,9 +871,10 @@ export default function ProfilePage() {
                     <Mail className="w-5 h-5 mr-2" />
                     Send Message
                   </Button>
+                  )}
                   
                   {/* Request Interview button for Professionals */}
-                  {listing.category === 'Staff' && (
+                  {listing.claimed !== false && listing.category === 'Staff' && (
                     <Button
                       variant="outline"
                       className="w-full border-accent text-accent hover:bg-accent/10"
@@ -808,7 +895,7 @@ export default function ProfilePage() {
                   )}
 
                   {/* Book Service button for Business/Service Providers */}
-                  {listing.category === 'Business' && (
+                  {listing.claimed !== false && listing.category === 'Business' && (
                     <Button
                       variant="outline"
                       className="w-full border-accent text-accent hover:bg-accent/10"
@@ -836,6 +923,7 @@ export default function ProfilePage() {
                       <Share2 className="w-4 h-4 mr-2" />
                       {copied ? 'Copied!' : 'Share'}
                     </Button>
+                    {listing.claimed !== false && (
                     <Button
                       variant="outline"
                       className="border-border text-foreground hover:bg-muted"
@@ -844,6 +932,7 @@ export default function ProfilePage() {
                       <Star className="w-4 h-4 mr-2" />
                       Review
                     </Button>
+                    )}
                     <Button
                       variant={isSaved ? "default" : "outline"}
                       className={isSaved ? "bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted"}
@@ -884,21 +973,25 @@ export default function ProfilePage() {
             </div>
 
             {/* Main Content - Profile Details (left column on desktop) */}
-            <div className="lg:col-span-2 lg:order-1">
+            <div className="lg:col-span-2 lg:order-2">
                 <div className="space-y-6">
+                  {(listing.bio || (listing.hourlyRate && listing.claimed !== false)) && (
                   <Card className="p-6 bg-card text-card-foreground shadow-lg border border-gray-100 rounded-2xl">
                     <h2 className="text-xl font-heading font-bold text-foreground mb-4 pb-3 border-b border-gray-100">
                       About
                     </h2>
-                    <p className="text-foreground leading-relaxed text-sm">{listing.bio}</p>
-                    
-                    {listing.hourlyRate && (
+                    {listing.bio && (
+                      <p className="text-foreground leading-relaxed text-sm">{listing.bio}</p>
+                    )}
+
+                    {listing.hourlyRate && listing.claimed !== false && (
                       <div className="mt-4 pt-4 border-t border-border">
                         <h3 className="text-sm font-semibold text-foreground mb-2">Rate</h3>
                         <p className="text-lg font-semibold text-primary">{listing.hourlyRate}</p>
                       </div>
                     )}
                   </Card>
+                  )}
 
                   {listing.languages && listing.languages.length > 0 && (
                     <Card className="p-6 bg-card text-card-foreground shadow-lg border border-gray-100 rounded-2xl">
@@ -998,7 +1091,18 @@ export default function ProfilePage() {
                     />
                   )}
 
-                  {reviews && reviews.length > 0 && (
+                  {listing.claimed === false && (
+                    <Card className="p-6 bg-card text-card-foreground shadow-lg border border-gray-100 rounded-2xl">
+                      <h2 className="text-xl font-heading font-bold text-foreground mb-3">
+                        Reviews
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Reviews unlock when this profile is claimed. Summerland never publishes reviews about a person who hasn't verified their own profile.
+                      </p>
+                    </Card>
+                  )}
+
+                  {listing.claimed !== false && reviews && reviews.length > 0 && (
                     <Card className="p-6 bg-card text-card-foreground shadow-lg border border-gray-100 rounded-2xl">
                       <div className="flex items-center justify-between mb-3">
                         <h2 className="text-xl font-heading font-bold text-foreground">
@@ -1143,6 +1247,41 @@ export default function ProfilePage() {
                 </div>
             </div>
           </div>
+
+          {/* Also consider — peers in the same niche (mockup: shortlist) */}
+          {similarProfiles.length > 0 && (
+            <div className="mt-12">
+              <h2 className="text-2xl font-heading font-bold text-foreground mb-1">
+                Also consider
+              </h2>
+              <p className="text-sm text-muted-foreground mb-6">
+                Estates rarely hire from one profile — similar professionals in this niche.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {similarProfiles.map((p) => (
+                  <Card
+                    key={p.id}
+                    className="p-4 bg-card border border-gray-100 rounded-2xl cursor-pointer hover:shadow-md transition-shadow"
+                    onClick={() => navigate(`/profile/${p.slug || p.id}`)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-full bg-[#A89F91]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
+                        {p.profilePhoto ? (
+                          <img src={p.profilePhoto} alt={p.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <Users className="w-6 h-6 text-[#A89F91]" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-foreground truncate">{p.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{p.role} · {p.location}</p>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </main>
 

@@ -25,13 +25,13 @@ import type { FilterState } from '../types';
 
 const SEARCH_PLACEHOLDER_EXAMPLES = [
   'What do you need help with?',
-  'Find a math tutor for my 10-year-old',
-  'Someone to pick my kids up from school',
-  'Move a couch upstairs',
-  'I need a birthday party planner',
-  'Find a personal trainer',
-  'Dog walker this weekend',
-  'Someone to clean my house',
+  'Find a private chef for a dinner party',
+  'Housekeeper for a estate in Aspen',
+  'Estate manager for a property in Miami',
+  'Wedding planner for a summer event',
+  'Security detail for a charity gala',
+  'Nanny or newborn care specialist',
+  'Event photographer for a holiday party',
 ];
 
 interface FilterToolbarProps {
@@ -150,6 +150,7 @@ export default function FilterToolbar({
           <Label htmlFor="location" className="text-foreground">Location</Label>
           <LocationAutocomplete
             placeholder="City, state, or ZIP..."
+            value={filters.location || ''}
             onLocationSelect={(loc) =>
               handleFilterUpdate('location', [loc.city, loc.state].filter(Boolean).join(', ') || loc.formattedAddress)
             }
@@ -170,22 +171,6 @@ export default function FilterToolbar({
       )}
 
       <div className="flex flex-col gap-4">
-        <div className="flex items-center space-x-2">
-          <Checkbox
-            id="availableNow"
-            checked={filters.availableNow}
-            onCheckedChange={(checked) =>
-              handleFilterUpdate('availableNow', checked)
-            }
-          />
-          <Label
-            htmlFor="availableNow"
-            className="text-foreground cursor-pointer"
-          >
-            Available Now
-          </Label>
-        </div>
-
         <div className="flex items-center space-x-2">
           <Checkbox
             id="verifiedOnly"

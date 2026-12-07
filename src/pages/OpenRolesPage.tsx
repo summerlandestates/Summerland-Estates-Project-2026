@@ -12,13 +12,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Briefcase, Clock, DollarSign, Calendar, Search, Building2, Users, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Briefcase, Clock, DollarSign, Calendar, Search, Building2, Users, ChevronLeft, ChevronRight, X, Lock } from 'lucide-react';
 
 interface JobPosting {
   id: string;
   job_title: string;
   job_category: string;
   job_description: string;
+  members_only?: boolean;
   location: string;
   salary_range: string;
   employment_types: string[];
@@ -69,6 +70,7 @@ const SkeletonCard = () => (
 );
 
 export default function OpenRolesPage() {
+  const isLoggedIn = typeof window !== 'undefined' && localStorage.getItem('isLoggedIn') === 'true';
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
@@ -368,9 +370,18 @@ export default function OpenRolesPage() {
                                   <span className="flex items-center"><DollarSign className="w-4 h-4 mr-1" />{job.salary_range}</span>
                                   <span className="flex items-center"><Calendar className="w-4 h-4 mr-1" />Posted {formatDate(job.created_at)}</span>
                                 </div>
-                                <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{job.job_description}</p>
+                                {job.members_only && !isLoggedIn ? (
+                                  <p className="text-sm text-muted-foreground italic mb-3 flex items-center gap-1.5">
+                                    <Lock className="w-3.5 h-3.5" /> Members-only posting — sign in to view details
+                                  </p>
+                                ) : (
+                                  <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{job.job_description}</p>
+                                )}
                                 <div className="flex flex-wrap gap-2">
                                   <Badge className="bg-[#A89F91]/10 text-[#A89F91] border-0">{job.job_category}</Badge>
+                                  {job.members_only && (
+                                    <Badge className="bg-[#23231f] text-white border-0">Members</Badge>
+                                  )}
                                   {job.employment_types?.map((type, idx) => (
                                     <Badge key={idx} className={`${getEmploymentTypeBadge(type)} border-0`}>{type.replace('-', ' ')}</Badge>
                                   ))}

@@ -86,6 +86,11 @@ export default function DirectoryGrid({
                       {listing.verified && (
                         <BadgeCheck className="w-4 h-4 text-[#A89F91]" />
                       )}
+                      {listing.claimed === false && (
+                        <span className="text-[10px] font-medium uppercase tracking-wide text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-1.5 py-0.5">
+                          Unclaimed
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground mb-1">{listing.role}</p>
                     <MapLocationLink
@@ -93,15 +98,23 @@ export default function DirectoryGrid({
                       className="text-xs text-muted-foreground mb-2"
                       iconClassName="w-3 h-3 mr-1"
                     />
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="flex items-center">
-                        <Star className="w-3 h-3 fill-yellow-400 text-yellow-400 mr-1" />
-                        <span className="text-xs font-medium">{listing.rating}</span>
+                    {(listing.rating > 0 || listing.experienceYears > 0) && (
+                      <div className="flex items-center gap-2 mb-3">
+                        {listing.rating > 0 && (
+                          <div className="flex items-center">
+                            <Star className="w-3 h-3 fill-yellow-400 text-yellow-400 mr-1" />
+                            <span className="text-xs font-medium">{listing.rating.toFixed(1)}</span>
+                          </div>
+                        )}
+                        {listing.rating > 0 && listing.experienceYears > 0 && (
+                          <span className="text-xs text-muted-foreground">•</span>
+                        )}
+                        {listing.experienceYears > 0 && (
+                          <span className="text-xs text-muted-foreground">{listing.experienceYears} yrs exp</span>
+                        )}
                       </div>
-                      <span className="text-xs text-muted-foreground">•</span>
-                      <span className="text-xs text-muted-foreground">{listing.experienceYears} yrs exp</span>
-                    </div>
-                    {listing.availability && (
+                    )}
+                    {listing.availability && listing.claimed !== false && (
                       <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">
                         Available Now
                       </Badge>
@@ -121,6 +134,11 @@ export default function DirectoryGrid({
                     <div className="flex items-center gap-1">
                       <h3 className="font-heading font-semibold text-foreground truncate">{listing.name}</h3>
                       {listing.verified && <BadgeCheck className="w-4 h-4 text-[#A89F91] flex-shrink-0" />}
+                      {listing.claimed === false && (
+                        <span className="text-[10px] font-medium uppercase tracking-wide text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-1.5 py-0.5 flex-shrink-0">
+                          Unclaimed
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground">{listing.role}</p>
                     <MapLocationLink

@@ -57,13 +57,13 @@ export default function Footer() {
   const legalLinks = [
     { name: 'Privacy Policy', href: '/privacy' },
     { name: 'Terms of Service', href: '/terms' },
-    { name: 'Cookie Policy', href: '/cookies' },
+    { name: 'Cookie Policy', href: '/pages/cookies' },
     ...extraLegalLinks,
   ];
 
   const standards = [
     { icon: Shield, text: 'Curated Membership' },
-    { icon: Users, text: 'Vetted Professionals' },
+    { icon: Users, text: 'Claimed & Verified Profiles' },
     { icon: Award, text: 'Confidential Placements' },
     { icon: Lock, text: 'Discreet Network' },
   ];

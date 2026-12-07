@@ -36,6 +36,7 @@ interface JobForm {
   contact_email: string;
   contact_phone: string;
   application_instructions: string;
+  members_only: boolean;
   status: string;
 }
 
@@ -82,6 +83,7 @@ export default function AdminJobEditPage({ type, scope = 'admin' }: AdminJobEdit
     contact_email: '',
     contact_phone: '',
     application_instructions: '',
+    members_only: false,
     status: 'active',
   });
   const [serviceForm, setServiceForm] = useState<ServiceForm>({
@@ -160,6 +162,7 @@ export default function AdminJobEditPage({ type, scope = 'admin' }: AdminJobEdit
           contact_email: data.contact_email || '',
           contact_phone: data.contact_phone || '',
           application_instructions: data.application_instructions || '',
+          members_only: data.members_only === true,
           status: data.status || 'active',
         });
       } else {
@@ -219,6 +222,7 @@ export default function AdminJobEditPage({ type, scope = 'admin' }: AdminJobEdit
           contact_email: jobForm.contact_email.trim(),
           contact_phone: jobForm.contact_phone.trim() || null,
           application_instructions: jobForm.application_instructions.trim() || null,
+          members_only: jobForm.members_only,
           status: jobForm.status,
         };
       } else {
@@ -337,6 +341,17 @@ export default function AdminJobEditPage({ type, scope = 'admin' }: AdminJobEdit
                   onCheckedChange={(checked) => setJobForm({ ...jobForm, is_remote: !!checked })}
                 />
                 <Label htmlFor="is_remote" className="cursor-pointer">Remote position</Label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="members_only"
+                  checked={jobForm.members_only}
+                  onCheckedChange={(checked) => setJobForm({ ...jobForm, members_only: !!checked })}
+                />
+                <Label htmlFor="members_only" className="cursor-pointer">
+                  Members-only — hide even the summary until visitors sign in
+                </Label>
               </div>
 
               {!jobForm.is_remote && (

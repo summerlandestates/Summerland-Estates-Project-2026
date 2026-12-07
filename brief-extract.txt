@@ -1,0 +1,189 @@
+Summerland Estates: new import, profile fixes, and new
+builds
+For: Ubaid Khan (ubaidabu9@gmail.com) From: Rebekah, Summerland Estates Date: November 30,
+2026 Status: Ready to send. Nothing in this package has been sent before.
+Hi Ubaid. This package pulls together everything new for Summerland Estates in one place: a new
+batch of vendor profiles to import, the profile and site fixes from our full audit on November 28, the
+unclaimed profile and owner delete system, and the signup-gated jobs build. Section F at the end lists
+two items that are still my decision. Please do not build those yet.
+A. New vendor import: 26,039 new profiles (seeding only)
+Attached are four new CSV files, Rounds 3 to 6 of the vendor import. These are all new rows. They
+were never sent to you and never imported. The earlier pool (46,857 rows) went to you on November
+25 and is not included again here.
+- Round 3: 10,319 rows. File: candidates-expansion-3.csv. Event and estate core services across
+all 50 states plus DC, about 130 categories. Top categories: catering 1,154, landscaping 900,
+bartending services 856, housekeeping and cleaning 785, event photography 699, wedding
+planners 613, DJ services 496, event planning 490, florists 405.
+- Round 4: 10,391 rows. File: candidates-expansion-4.csv. Driving and photo/video. Event
+photography 3,898, limousine service 3,288, event videography 1,261, chauffeur service 848,
+party bus and charter 489, shuttle and guest transportation 410, aerial photography 197. All 50
+states plus DC.
+- Round 5: 4,543 rows. File: candidates-expansion-5.csv. Holiday and home tech. Holiday lighting
+installation 749, holiday entertainment 625, security system installation 594, AV production 525,
+home theater installation 467, smart home installers 328, party rentals 267, holiday decor
+installation 232, plus event rentals, IT services, event staffing, and valet. All 50 states plus DC.
+- Round 6: 786 rows. File: candidates-expansion-6.csv. Gap categories that had zero coverage in
+the pool. Towing service 150, tree service 100, pond construction and maintenance 83, mobile car
+detailing 76, auto transport 60, mobile mechanic 50, plus septic, plumbing, fencing, and similar. 37
+states.
+Rules for this import, same as the last one:
+1. Every row is marked do_not_email = YES. All 26,039 rows were checked. These profiles are for
+seeding the directory only. Never send email to these addresses from the import.
+2. Same 11 column schema as before: business_or_name, contact_name, category, email,
+phone, city, state, website, source, source_url, do_not_email. Every row has a name, city, state,
+and source URL on file.
+3. Every imported profile from this batch must be created as an Unclaimed Account (see Section
+C). That label and the claim/remove system are part of this import, not a later add on.
+4. Before importing, dedupe against the profiles already on the site and against the permanent Do
+Not Import suppression list from Section C, so a removed profile never comes back.
+B. Profile redesign and fixes (in priority order)
+From our full site audit on November 28, 2026. Public view at the time: the directory holds exactly
+1,000 listings, all classified "Service Providers" (Professionals 0, Agencies 0), every profile on one
+bare template with a placeholder icon, empty About, 0.0 stars, no services, rates, or reviews. The
+homepage shows only 4 static featured profiles.
+1. One profile layout for every account type. Self signups, claimed profiles, and imported listings
+must all render in the SAME single template. Keep it very simple. Reading order: the hire panel
+(photo, name, category, location, rate if any, availability, Message and Request Introduction
+buttons) sits on one side, with About, Services, Experience, and Reviews flowing beside it. On
+mobile the hire panel stacks first. A visual mockup is ready to share.
+2. Fix the missing public profiles bug (details in the addendum below). People who registered on
+their own do not appear anywhere in the directory or search. Find why registered accounts never
+become public profiles and fix it so every approved registered member gets a public profile.
+Backfill profiles for the approved accounts that are missing one.
+3. Homepage: show at least 20 profiles in the bottom directory section (today it shows only 4,
+always the same 4).
+4. Find Professionals must list everyone: individuals, companies, and agencies. Fix the
+classification and the filters so the Professionals and Agencies filters stop returning 0.
+5. Blank profiles: stop showing "0.0/5.0 stars", "0 yrs exp", and an empty About box on profiles
+that have no data. Hide empty sections instead. Show the category, location, website, and contact
+options that we do have.
+6. "Verified Only" returns 0 of 1,000, and "Available Now" changes nothing. Either make
+verification real or remove the toggles until it is.
+7. Location filter is broken: typing "Denver, CO" gives 39 results, but choosing the "Denver, CO,
+USA" suggestion gives 0 even though Denver profiles exist. "Clear all filters" also leaves the
+location text in place while results reset.
+8. Search quality: "chef" returns a lifeguard academy and a cookie shop; "housekeeper" returns
+only cleaning companies; "estate manager" returns only property management companies.
+Search should match the person's or company's actual category and services first.
+9. Directory order reshuffles on every load and pagination links do not work (page 42 resets to
+page 1). Make ordering stable and pagination linkable.
+10. Homepage category tiles (Private Chef, Housekeeping, Masseuse, Security) are not links.
+Make them link to the filtered directory. The homepage search box still has generic task site text
+("Find a math tutor for my 10-year-old"). Replace it with estate staffing language.
+11. Header Jobs and Collective dropdowns do not open on mouse click (keyboard only). Fix for
+mouse users.
+12. Fix the availability calendar: it marks weekends Unavailable while the weekly list shows
+Sat/Sun 10:00 to 14:00. One source of truth, shown consistently.
+13. The profile "Back to Directory" button goes to the homepage. It should go to /search.
+14. Job descriptions are being cut off mid word on live pages (example: a Bronxville nanny job
+ends "seeking a weekend live-in nan"). Fix the truncation wherever it happens so full descriptions
+and qualifications always show.
+15. Fix "Posted onNovember 28, 2026" (missing space) on every job page, and show times
+without seconds ("07:00:00" becomes "7:00 AM").
+16. Post a Job page: remove the duplicated "Holidays Required" field (one is mislabeled "Holidays
+Holidays Required"), and state clearly whether posting a job is free or paid.
+17. Remove or correct unsupported numbers. The About page claims 500+ vetted professionals,
+1,200+ successful placements, 98% satisfaction. The Advertisements page claims 8,500+ verified
+professionals, 8,500+ members, 10K+ Instagram followers, 42% open rate, 18% click rate. None
+of these match the site's own data (1,000 profiles, 0 verified). Replace with true numbers or
+remove the stats.
+18. How It Works says the site "does not verify, endorse, or guarantee any user" while other
+pages say "Vetted Professionals". Make the wording consistent and honest. The "Trust Your
+Instincts" and "Identity Verification" headings also each appear twice on that page.
+19. Duplicate articles on /news: "The Holiday House" x2, "You Can Hire That?" x2, "Help Is the
+New Luxury" x2. Remove the duplicates. Articles are bylined "admin@summerlandestates.com";
+use a proper author name. Article tags run together without spaces
+("ILLUMINATEPRIVATEESTATES"); fix the tag separator.
+20. Events: past events stay listed and still offer registration. Mark or remove past events.
+Remove duplicate events (Beverly Hills Farmers Market x2, NAPPS 2027 x2). Farmers markets
+are categorized as NETWORKING; fix categories. One past event shows the organizer contact as
+admin@summerlandestates.com; the organizer email everywhere must be
+summerlandestates@summerlandestates.com.
+21. Recognition page: "Nominations for the 2026 Annual Industry Honors will open in October" is
+outdated (it is late November). Update or remove. Employee of the Month names have no photos
+and do not link to profiles.
+22. Footer on every page: a sentence ends mid word ("...discover opportun") and
+"©2026Summerland" is missing a space. The footer Cookie Policy link points to /cookies, which
+does not exist (it redirects home). The Resources menu "Standards & Conduct" links to the Terms
+page; point it to a real standards page or rename it. Unknown URLs redirect to the homepage;
+please add a real 404 page.
+23. Privacy and Terms pages: the heading appears twice, and the dates conflict (header "Last
+updated:November 28, 2026" vs body "Last Updated: January 2025"). Terms mention a pricing
+page that is linked nowhere; link it or remove the reference.
+24. Advertisements page: the hero image fails to load, and the Instagram Boost product
+($24.99/post) has a disabled "Coming Soon" button while the page sells it. Fix both.
+25. Join flow: the Professional signup form is extremely long (resume, personality assessment,
+about 40 certification checkboxes, 2 work histories, 2 references, uploads, all on step 1). This is
+likely why people start and never finish, and may connect to item 2. Cut step 1 to the essentials
+(name, title/category, location, contact, password) and move everything else into a "complete your
+profile" step after the account exists.
+26. The four levels (Professional, Business, Agency, Homeowner) show one line descriptions with
+no prices or differences. Show what each level includes and what it costs, or simplify to fewer
+levels.
+27. The "Date Available to Start" field shows as invalid before anything is typed, and the "Travel"
+checkbox appears twice. Fix both.
+Addendum: evidence for item B2 (checked in Admin on November 28, 2026)
+Two accounts were checked in Admin > Users. Both exist and are approved, active Business
+accounts, yet neither has ever had a public profile:
+- Carmel Gardens, gardensofcarmel@gmail.com, Mooresville, NC, joined 2026-10-27, approved,
+Business role, free plan.
+- OurCheff, contact@ourcheff.com, Tampa, FL, joined 2026-11-18, approved, Business role, free
+plan.
+Admin totals at the time: 20 total users, 17 approved members, 0 pending applications. So the failure
+is specific: approved self registered accounts never generate a public profile or listing. Please find
+and fix that step, and backfill public profiles for existing approved accounts.
+C. Unclaimed Account labeling and the owner claim/delete system
+This applies to every imported profile, including the new batch in Section A and the profiles already on
+the site.
+1. Every imported profile gets a banner at the very top of the profile page: "Unclaimed Account. Is
+this your business? Claim this profile" with two buttons: Claim this profile / Remove this profile.
+Add a small "Unclaimed" tag on directory cards too.
+2. Until a profile is claimed, hide rates, messaging, and reviews on it. Once claimed, the banner
+and tag disappear.
+3. An owner who never signed up must be able to remove their listing without creating an account
+first. The flow: they enter the email or phone on file, get a verification link or code (expires in 24
+hours), and can then claim the profile, edit it, or delete it permanently.
+4. Deletion rules: the profile hides immediately, is erased within 30 days, can be undone for 7
+days, and the name, email, and source are written to a permanent Do Not Import suppression list
+so it is never imported again. Nobody can claim or delete a profile without receiving the verification
+at the contact on file.
+5. If the contact details on file are wrong, the owner can request manual review by emailing
+summerlandestates@summerlandestates.com.
+D. Signup-gated jobs (build after the profile fix)
+The point of the site is signups, and later monetization. Please build job gating in this exact shape,
+after item B2 (the profile fix) and item B25 (the short signup form) are done:
+1. Job listings stay publicly browsable (title, location, pay, short summary) so Google, search, and
+casual visitors still discover them. Do not wall off the listings themselves.
+2. The full job description and the Apply action (the "Apply at the original posting" link/instructions)
+require a free account. A signed out visitor sees a "Create your free account to view the full job
+and apply" prompt instead. Signing up must be the short form from item B25 (name, category,
+location, email, password), under a minute, no long application at this step.
+3. Add a "Members-only" flag on jobs (admin settable): flagged jobs hide even the full summary
+until sign in. We will use it for premium and high pay roles.
+4. After signup, the member lands back on the same job they were viewing, with Apply unlocked.
+Track and show in admin: daily signups, and how many came from a job page.
+5. Later monetization hooks (design for now, do not build yet): paid job posts for employers, a Pro
+tier (early access to new jobs, first apply), featured profiles. The gating above is what makes those
+sellable later.
+E. Other verified items not sent before
+1. Events structured data (from a Google Search Console notice on November 9, 2026, flagged
+non critical): event pages are missing four schema fields. Please add performer, endDate, image,
+and offers to the Event schema on event pages, then validate in the Search Console Rich Results
+test and request a re-crawl if offered. Low priority, no deadline. Source note on file:
+~/workspace/summerland-search-console-events-fix-2026-11-09.md.
+2. SEO support for the article and jobs program: add FAQ and structured data (schema) on article
+and job pages, and clean indexable job URLs, so search engines and AI chat tools can read the
+job board itself, not just the articles. Source:
+~/workspace/summerland-seo-articles-2026-11-28/plan.md.
+F. Still awaiting my decision (do not build yet)
+1. Community Wall: a Community page where members post updates, questions, and tips, with
+comments and likes, and posts also showing on the member's own profile. The design notes exist
+(posting limited to signed in, claimed accounts; employers post anonymously by default; no
+naming employers, families, or addresses; a report button on every post; first posts from new
+accounts go to a moderation queue). One decision is still open on my side: whether the wall is
+visible to members only, or readable by the public. I will confirm before you build this.
+2. Round 5 import size: Round 5 closed at 4,543 rows against a target of about 10,000, because
+the pool already covers most established firms in those categories. Whether to run one more
+wave aimed at second tier cities is my call. The 4,543 rows in this package are final either way.
+Thank you. Happy to walk through any of it. The profile mockup and the claim/delete flow notes are
+ready to share whenever you want them.

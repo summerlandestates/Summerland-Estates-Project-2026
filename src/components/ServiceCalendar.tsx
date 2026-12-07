@@ -262,8 +262,14 @@ export default function ServiceCalendar({ userId, isOwner }: ServiceCalendarProp
             }
             const date = new Date(year, month, day);
             const dayName = jsDayToName[date.getDay()];
-            const slot = timeSlots.find((s) => s.day === dayName);
-            const isAvailable = !!slot?.available;
+            // A day can have multiple slots — it's available if ANY slot for
+            // that weekday is available, and the tooltip lists all of them.
+            const daySlots = timeSlots.filter((s) => s.day === dayName);
+            const availSlots = daySlots.filter((s) => s.available);
+            const isAvailable = availSlots.length > 0;
+            const slotLabel = availSlots.length
+              ? availSlots.map((s) => `${s.startTime} - ${s.endTime}`).join(', ')
+              : null;
             const isToday =
               date.getDate() === today.getDate() &&
               date.getMonth() === today.getMonth() &&
@@ -273,8 +279,8 @@ export default function ServiceCalendar({ userId, isOwner }: ServiceCalendarProp
               <div
                 key={day}
                 title={
-                  isAvailable && slot
-                    ? `${dayName}: ${slot.startTime} - ${slot.endTime}`
+                  isAvailable
+                    ? `${dayName}: ${slotLabel}`
                     : `${dayName}: Unavailable`
                 }
                 className={`h-10 flex items-center justify-center text-sm border-b border-gray-50 ${

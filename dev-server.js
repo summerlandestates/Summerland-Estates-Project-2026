@@ -1,6 +1,7 @@
 // Simple Express server to handle API routes in development
 import 'dotenv/config';
 import express from 'express';
+import crypto from 'node:crypto';
 import Stripe from 'stripe';
 import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
@@ -438,7 +439,19 @@ const buildListingRow = (userId, profile, userMetadata = {}) => {
     location: firstNonEmptyString(ad.location, profile?.location) || 'Not provided',
     bio: firstNonEmptyString(ad.bio, ad.individual_bio, ad.agency_bio, ad.description) || '',
     profile_photo: firstNonEmptyString(profile?.avatar_url, ad.profile_photo, ad.photo_url, ad.avatar_url),
-    category: 'Staff',
+    // listings.category CHECK allows Staff|Business|Agency|Estates|Vendor —
+    // map the signup profile_type so self-registered accounts aren't all
+    // dumped into Staff (that broke the Professionals/Agencies filters).
+    category: ({
+      'service-provider': 'Business',
+      'business': 'Business',
+      'agency': 'Agency',
+      'estates': 'Estates',
+      'vendor': 'Vendor',
+    })[firstNonEmptyString(ad.profile_type, userMetadata?.profile_type, profile?.profile_type)] || 'Staff',
+    // Self-registered, approved members are owner-verified by definition.
+    verified: true,
+    claimed: true,
     // listings.account_type has a CHECK constraint: 'professional' | 'estates'.
     account_type:
       firstNonEmptyString(ad.profile_type, userMetadata?.profile_type) === 'estates'
@@ -576,6 +589,7 @@ const normalizeApplicationRecord = (authUser, profileMap) => {
     honorary_until: profile.honorary_until || null,
     honorary_tier: profile.honorary_tier || null,
     application_data: applicationData,
+    signup_source: authUser.user_metadata?.signup_source || applicationData.signup_source || null,
   };
 };
 
@@ -854,6 +868,448 @@ app.post(
     }
   }
 );
+
+// ---------------------------------------------------------------------------
+// Public directory search — server-side filtering + stable pagination.
+// The old client-side approach downloaded the whole listings table (now 60k+
+// rows) and PostgREST silently capped it, which is why filters returned 0 and
+// ordering reshuffled. This endpoint does it properly in the database.
+// ---------------------------------------------------------------------------
+const DIRECTORY_CATEGORY_MAP = {
+  staff: 'Staff', professionals: 'Staff', professional: 'Staff',
+  business: 'Business', 'service-provider': 'Business', 'service providers': 'Business',
+  agency: 'Agency', agencies: 'Agency',
+  estates: 'Estates', estate: 'Estates',
+  vendor: 'Vendor', vendors: 'Vendor',
+};
+const DIRECTORY_COMFORT_COLS = {
+  children: 'willing_to_work_with_kids',
+  pets: 'willing_to_work_with_animals',
+  travel: 'willing_to_travel',
+  overnight: 'willing_to_stay_overnight',
+  'live-in': 'willing_to_live_on_site',
+  'live in': 'willing_to_live_on_site',
+};
+const DIRECTORY_TEXT_COLS = ['name', 'role', 'location', 'bio', 'city', 'state', 'contact_name', 'business_email'];
+const escapeOr = (v) => String(v).replace(/[%(),."\\]/g, ' ').replace(/\s+/g, ' ').trim();
+
+app.get('/api/directory', async (req, res) => {
+  if (!supabaseAdmin) {
+    return res.status(500).json({ error: 'Missing Supabase configuration' });
+  }
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(60, Math.max(1, parseInt(req.query.pageSize, 10) || 20));
+    const from = (page - 1) * pageSize;
+
+    // Certifications live in a child table — embed-filter parents that have a
+    // matching certification (OR across selected certs). Computed up front so
+    // the select can include the !inner join when needed.
+    const certs = String(req.query.certifications || '')
+      .split(',').map((c) => escapeOr(c)).filter(Boolean).slice(0, 10);
+
+    let query = supabaseAdmin
+      .from('listings')
+      .select(certs.length ? '*, certifications!inner(certification_name)' : '*', { count: 'exact' })
+      .eq('approved', true);
+
+    // Free-text search across the fields people actually search by.
+    const q = escapeOr(req.query.q || '');
+    if (q) {
+      query = query.or(DIRECTORY_TEXT_COLS.map((c) => `${c}.ilike.%${q}%`).join(','));
+    }
+
+    // Category — accepts filter keys (staff/business/agency) or raw values.
+    const catRaw = String(req.query.category || '').toLowerCase();
+    if (catRaw && catRaw !== 'all') {
+      const mapped = DIRECTORY_CATEGORY_MAP[catRaw];
+      query = query.eq('category', mapped || String(req.query.category));
+    }
+
+    // Location — match full phrase plus city/state tokens. Normalize commas
+    // and trailing country so "Denver, CO, USA" behaves like "Denver, CO".
+    const locRaw = String(req.query.location || '').trim();
+    const loc = escapeOr(locRaw.replace(/[,]+/g, ' ').replace(/\s+/g, ' ').trim());
+    if (loc && loc.toLowerCase() !== 'all') {
+      const ors = [
+        `location.ilike.%${loc}%`,
+        `city.ilike.%${loc}%`,
+        `state.ilike.%${loc}%`,
+      ];
+      const toks = locRaw.replace(/[^a-zA-Z\s]/g, ' ').split(/\s+/).filter((t) => t.length > 1);
+      if (toks.length > 1) {
+        ors.push(`city.ilike.%${escapeOr(toks[0])}%`, `state.ilike.%${escapeOr(toks[toks.length - 1])}%`);
+      }
+      query = query.or(ors.join(','));
+    }
+
+    if (req.query.availableNow === 'true' || req.query.availableNow === '1') {
+      // Null availability counts as available (same rule as the UI mapper).
+      query = query.or('availability.eq.true,availability.is.null');
+    }
+    if (req.query.verifiedOnly === 'true' || req.query.verifiedOnly === '1') {
+      query = query.eq('verified', true);
+    }
+    if (req.query.profileStatus && req.query.profileStatus !== 'all') {
+      query = query.eq('profile_status', String(req.query.profileStatus));
+    }
+
+    // Service-category multi-select → OR across role/bio (roles hold the real
+    // service string for imported profiles, e.g. "wedding planner").
+    const titles = String(req.query.titles || req.query.title || '')
+      .split(',').map((t) => escapeOr(t.replace(/-/g, ' '))).filter(Boolean).slice(0, 12);
+    if (titles.length) {
+      const ors = [];
+      for (const t of titles) ors.push(`role.ilike.%${t}%`, `bio.ilike.%${t}%`, `location.ilike.%${t}%`);
+      // location shouldn't match titles — drop it (kept role/bio only)
+      query = query.or(ors.filter((o) => !o.startsWith('location')).join(','));
+    }
+
+    // Language — text[] contains (accepts "English" / "english").
+    const lang = escapeOr(req.query.language || '');
+    if (lang && lang !== 'all') {
+      const variants = [...new Set([lang, lang.charAt(0).toUpperCase() + lang.slice(1)])];
+      query = query.or(variants.map((v) => `languages.cs.{"${v}"}`).join(','));
+    }
+
+    // Years of experience bands.
+    const yoe = String(req.query.yearsExperience || '');
+    if (yoe === '0-2') query = query.gte('experience_years', 0).lte('experience_years', 2);
+    else if (yoe === '3-5') query = query.gte('experience_years', 3).lte('experience_years', 5);
+    else if (yoe === '6-10') query = query.gte('experience_years', 6).lte('experience_years', 10);
+    else if (yoe === '10+') query = query.gt('experience_years', 10);
+
+    if (req.query.willingDrugTest === 'true' || req.query.willingDrugTest === '1') {
+      query = query.or('willing_to_drug_test.eq.true,willing_to_drug_test.is.null');
+    }
+    if (req.query.hasCar === 'true' || req.query.hasCar === '1') {
+      query = query.eq('has_car_and_insurance', true);
+    }
+
+    if (certs.length) {
+      query = query.or(certs.map((c) => `certifications.certification_name.ilike.*${c}*`).join(','));
+    }
+
+    // Comfort-with → boolean columns, ALL must hold (matches the old logic).
+    const comfort = String(req.query.comfortWith || '')
+      .split(',').map((c) => c.trim()).filter(Boolean);
+    for (const c of comfort) {
+      const col = DIRECTORY_COMFORT_COLS[c.toLowerCase()];
+      if (col) query = query.eq(col, true);
+    }
+
+    // Stable ordering — created_at alone ties constantly on bulk imports and
+    // reshuffles pages; id breaks ties deterministically.
+    query = query
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
+
+    let data, error, count;
+    if (q) {
+      // Relevance ranking: PostgREST can't ORDER BY match quality, so for
+      // text searches pull the top candidates and rank them in JS —
+      // name/role hits beat bio/location/email noise ("chef" shouldn't
+      // surface a lifeguard academy because its bio mentions catering).
+      const ranked = await query.range(0, 999);
+      if (ranked.error) {
+        console.error('Directory query error:', ranked.error);
+        return res.status(500).json({ error: ranked.error.message || 'Directory query failed' });
+      }
+      data = ranked.data;
+      count = ranked.count;
+      const ql = q.toLowerCase();
+      const terms = ql.split(/\s+/).filter((t) => t.length > 1);
+      const score = (r) => {
+        const name = (r.name || '').toLowerCase();
+        const role = (r.role || '').toLowerCase();
+        const bio = `${r.bio || ''} ${r.individual_bio || ''} ${r.agency_bio || ''}`.toLowerCase();
+        let s = 0;
+        for (const t of terms.length ? terms : [ql]) {
+          if (name.includes(t)) s += 40;
+          if (role.includes(t)) s += 35;
+          if (bio.includes(t)) s += 10;
+          if ((r.city || '').toLowerCase().includes(t) || (r.state || '').toLowerCase().includes(t)) s += 3;
+        }
+        // Exact-phrase bonus keeps multi-word queries tight.
+        if (terms.length > 1 && role.includes(ql)) s += 50;
+        if (terms.length > 1 && name.includes(ql)) s += 50;
+        return s;
+      };
+      data = (data || [])
+        .map((r) => ({ r, s: score(r) }))
+        .sort((a, b) => b.s - a.s || String(b.r.created_at).localeCompare(String(a.r.created_at)) || String(b.r.id).localeCompare(String(a.r.id)))
+        .slice(from, from + pageSize)
+        .map((x) => x.r);
+    } else {
+      const res2 = await query.range(from, from + pageSize - 1);
+      data = res2.data;
+      error = res2.error;
+      count = res2.count;
+    }
+    if (error) {
+      console.error('Directory query error:', error);
+      return res.status(500).json({ error: error.message || 'Directory query failed' });
+    }
+
+    // Strip contact PII from list payloads — directory cards never display it,
+    // and unclaimed profiles must not leak the on-file email/phone publicly.
+    const items = (data || []).map((row) => {
+      const { business_email, business_phone, ...rest } = row;
+      return rest;
+    });
+
+    res.json({
+      items,
+      total: count ?? items.length,
+      page,
+      pageSize,
+    });
+  } catch (error) {
+    console.error('Directory endpoint error:', error);
+    res.status(500).json({ error: error.message || 'Directory query failed' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Unclaimed profile claim/delete (spec Section C).
+// Owner proves control of the email/phone on file → 24h token link →
+// claim (creates login + links profile) or remove (hide now, purge in 30d,
+// undo in 7d, permanent Do-Not-Import suppression).
+// ---------------------------------------------------------------------------
+const UNCLAIMED_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const DELETE_UNDO_MS = 7 * 24 * 60 * 60 * 1000;
+const DELETE_PURGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+const findUnclaimedListing = async (listingRef, contact) => {
+  const c = String(contact || '').trim().toLowerCase();
+  const digits = c.replace(/\D/g, '');
+  if (!c) return null;
+
+  let q = supabaseAdmin
+    .from('listings')
+    .select('*')
+    .eq('approved', true)
+    .eq('claimed', false)
+    .is('delete_requested_at', null)
+    .limit(20);
+  // listingRef is slug or uuid
+  if (/^[0-9a-f-]{36}$/i.test(listingRef)) q = q.eq('id', listingRef);
+  else q = q.eq('slug', listingRef);
+  const { data: candidates } = await q;
+  if (!candidates?.length) return null;
+
+  return candidates.find((l) => {
+    const em = (l.business_email || '').toLowerCase();
+    const ph = (l.business_phone || '').replace(/\D/g, '');
+    return (em && em === c) || (digits.length >= 7 && ph && ph.endsWith(digits.slice(-10)));
+  }) || null;
+};
+
+app.post('/api/unclaimed/request', async (req, res) => {
+  if (!supabaseAdmin) return res.status(500).json({ error: 'Missing Supabase configuration' });
+  try {
+    const { listing, contact, action = 'claim' } = req.body || {};
+    if (!listing || !contact) return res.status(400).json({ error: 'Listing and contact are required' });
+    if (!['claim', 'remove'].includes(action)) return res.status(400).json({ error: 'Invalid action' });
+
+    const row = await findUnclaimedListing(listing, contact);
+    // Never reveal whether the contact matched — same response either way.
+    if (!row) {
+      return res.json({ sent: false, message: 'If those details match a profile on file, a verification link is on its way.' });
+    }
+    const emailTo = row.business_email;
+    if (!emailTo) {
+      return res.status(400).json({ error: 'No email on file for this profile — please contact summerlandestates@summerlandestates.com for manual review.' });
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const { error } = await supabaseAdmin.from('unclaimed_tokens').insert({
+      listing_id: row.id,
+      token,
+      action,
+      expires_at: new Date(Date.now() + UNCLAIMED_TOKEN_TTL_MS).toISOString(),
+    });
+    if (error) throw error;
+
+    const link = `${APP_URL}/claim-profile/${row.slug || row.id}?token=${token}`;
+    const isRemove = action === 'remove';
+    await sendEmail(
+      emailTo,
+      isRemove
+        ? 'Confirm removal of your Summerland Estates profile'
+        : 'Claim your Summerland Estates profile',
+      `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto">
+        <h2 style="color:#4a494f">${isRemove ? 'Remove your profile?' : 'Is this your profile?'}</h2>
+        <p>Hello${row.contact_name ? ` ${row.contact_name}` : ''},</p>
+        <p>Someone requested ${isRemove ? 'removal of' : 'to claim'} the Summerland Estates profile for <strong>${row.name}</strong>${row.location ? ` (${row.location})` : ''} using the contact details on file.</p>
+        <p><a href="${link}" style="display:inline-block;background:#A89F91;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600">${isRemove ? 'Review removal' : 'Claim this profile'}</a></p>
+        <p style="color:#888;font-size:13px">This link expires in 24 hours. If you didn't request this, you can ignore this email — nothing will change.</p>
+        <p style="color:#888;font-size:13px">Summerland Estates · <a href="https://summerlandestates.com">summerlandestates.com</a></p>
+      </div>`
+    );
+
+    res.json({ sent: true, message: 'If those details match a profile on file, a verification link is on its way.' });
+  } catch (error) {
+    console.error('Unclaimed request error:', error);
+    res.status(500).json({ error: error.message || 'Request failed' });
+  }
+});
+
+const loadValidToken = async (token) => {
+  const { data: t } = await supabaseAdmin
+    .from('unclaimed_tokens')
+    .select('*, listings(*)')
+    .eq('token', token)
+    .maybeSingle();
+  if (!t || new Date(t.expires_at) < new Date()) return null;
+  return t;
+};
+
+app.get('/api/unclaimed/token/:token', async (req, res) => {
+  if (!supabaseAdmin) return res.status(500).json({ error: 'Missing Supabase configuration' });
+  const t = await loadValidToken(req.params.token);
+  if (!t) return res.status(404).json({ error: 'This link is invalid or has expired. Request a new one from the profile page.' });
+  const l = t.listings || {};
+  res.json({
+    action: t.action,
+    expiresAt: t.expires_at,
+    listing: {
+      id: l.id, slug: l.slug, name: l.name, role: l.role,
+      location: l.location, city: l.city, state: l.state,
+      hasEmail: Boolean(l.business_email),
+    },
+  });
+});
+
+const profileTypeForCategory = (category) =>
+  ({ Business: 'service-provider', Agency: 'agency', Estates: 'estates' })[category] || 'professional';
+
+app.post('/api/unclaimed/claim', async (req, res) => {
+  if (!supabaseAdmin) return res.status(500).json({ error: 'Missing Supabase configuration' });
+  try {
+    const { token, fullName, password } = req.body || {};
+    if (!token || !fullName?.trim() || !password || password.length < 8) {
+      return res.status(400).json({ error: 'Name and a password of at least 8 characters are required' });
+    }
+    const t = await loadValidToken(token);
+    if (!t || t.action !== 'claim') return res.status(400).json({ error: 'This link is invalid or has expired' });
+    const l = t.listings;
+    if (!l?.business_email) return res.status(400).json({ error: 'No email on file — contact summerlandestates@summerlandestates.com' });
+
+    const email = l.business_email.toLowerCase();
+    // If an auth account already exists for this email, link it instead of failing.
+    let userId = null;
+    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        full_name: fullName.trim(),
+        account_status: 'approved',
+        profile_type: profileTypeForCategory(l.category),
+        claimed_listing_id: l.id,
+      },
+    });
+    if (createErr) {
+      if (/already|exists|registered/i.test(createErr.message || '')) {
+        return res.status(409).json({ error: 'An account already exists for this email — please log in, then link this profile from your dashboard.' });
+      }
+      throw createErr;
+    }
+    userId = created.user.id;
+
+    await Promise.all([
+      supabaseAdmin.from('listings').update({
+        user_id: userId,
+        claimed: true,
+        // Claiming proves control of the on-file contact → verified.
+        verified: true,
+        contact_name: l.contact_name || fullName.trim(),
+        updated_at: new Date().toISOString(),
+      }).eq('id', l.id),
+      supabaseAdmin.from('profiles').upsert({
+        id: userId,
+        email,
+        full_name: fullName.trim(),
+        role: profileTypeForCategory(l.category),
+        profile_type: profileTypeForCategory(l.category),
+        status: 'approved',
+        location: l.location,
+        phone: l.business_phone || null,
+        application_data: { claimed_from_listing: l.id, name: l.name, location: l.location },
+      }, { onConflict: 'id' }),
+      supabaseAdmin.from('unclaimed_tokens').update({ used_at: new Date().toISOString() }).eq('id', t.id),
+    ]);
+
+    res.json({ success: true, email });
+  } catch (error) {
+    console.error('Unclaimed claim error:', error);
+    res.status(500).json({ error: error.message || 'Claim failed' });
+  }
+});
+
+app.post('/api/unclaimed/delete', async (req, res) => {
+  if (!supabaseAdmin) return res.status(500).json({ error: 'Missing Supabase configuration' });
+  try {
+    const { token } = req.body || {};
+    const t = await loadValidToken(token);
+    if (!t || t.action !== 'remove') return res.status(400).json({ error: 'This link is invalid or has expired' });
+    const l = t.listings;
+    const now = new Date();
+
+    await Promise.all([
+      // Hidden immediately; restorable for 7 days; purge enforced lazily at 30d.
+      supabaseAdmin.from('listings').update({
+        approved: false,
+        delete_requested_at: now.toISOString(),
+        delete_undo_until: new Date(now.getTime() + DELETE_UNDO_MS).toISOString(),
+        updated_at: now.toISOString(),
+      }).eq('id', l.id),
+      // Permanent Do-Not-Import suppression — the profile can never return.
+      supabaseAdmin.from('import_suppressions').insert({
+        business_name: l.name,
+        domain: l.business_website ? String(l.business_website).replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : null,
+        city: l.city || null,
+        state: l.state || null,
+        reason: 'owner-removal',
+        created_by: 'unclaimed-owner',
+      }),
+      supabaseAdmin.from('unclaimed_tokens').update({ used_at: now.toISOString() }).eq('id', t.id),
+    ]);
+
+    res.json({ success: true, undoUntil: new Date(now.getTime() + DELETE_UNDO_MS).toISOString() });
+  } catch (error) {
+    console.error('Unclaimed delete error:', error);
+    res.status(500).json({ error: error.message || 'Delete failed' });
+  }
+});
+
+// Undo within the 7-day window — same token works even after use.
+app.post('/api/unclaimed/undo', async (req, res) => {
+  if (!supabaseAdmin) return res.status(500).json({ error: 'Missing Supabase configuration' });
+  try {
+    const { token } = req.body || {};
+    const { data: t } = await supabaseAdmin
+      .from('unclaimed_tokens')
+      .select('*, listings(id, delete_undo_until, approved)')
+      .eq('token', token)
+      .maybeSingle();
+    const l = t?.listings;
+    if (!t || !l?.delete_undo_until || new Date(l.delete_undo_until) < new Date()) {
+      return res.status(400).json({ error: 'The undo window has closed for this profile.' });
+    }
+    await supabaseAdmin.from('listings').update({
+      approved: true,
+      delete_requested_at: null,
+      delete_undo_until: null,
+      updated_at: new Date().toISOString(),
+    }).eq('id', l.id);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Unclaimed undo error:', error);
+    res.status(500).json({ error: error.message || 'Undo failed' });
+  }
+});
 
 app.get('/api/admin-membership-applications', async (_req, res) => {
   try {

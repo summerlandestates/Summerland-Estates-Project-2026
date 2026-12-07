@@ -6,7 +6,7 @@ interface SEOHeadProps {
   canonical?: string;
   ogImage?: string;
   ogType?: 'website' | 'article' | 'profile';
-  schema?: object;
+  schema?: object | object[];
   noIndex?: boolean;
 }
 

@@ -105,16 +105,16 @@ export default function AboutPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <Card className="p-6 bg-card text-card-foreground text-center">
-                <div className="text-4xl font-heading font-bold text-primary mb-2">500+</div>
-                <div className="text-foreground">Vetted Professionals</div>
+                <div className="text-4xl font-heading font-bold text-primary mb-2">62,000+</div>
+                <div className="text-foreground">Estate Professionals</div>
               </Card>
               <Card className="p-6 bg-card text-card-foreground text-center">
-                <div className="text-4xl font-heading font-bold text-primary mb-2">1,200+</div>
-                <div className="text-foreground">Successful Placements</div>
+                <div className="text-4xl font-heading font-bold text-primary mb-2">50+</div>
+                <div className="text-foreground">States Covered</div>
               </Card>
               <Card className="p-6 bg-card text-card-foreground text-center">
-                <div className="text-4xl font-heading font-bold text-primary mb-2">98%</div>
-                <div className="text-foreground">Satisfaction Rate</div>
+                <div className="text-4xl font-heading font-bold text-primary mb-2">Free</div>
+                <div className="text-foreground">To Join &amp; Browse</div>
               </Card>
             </div>
           </div>

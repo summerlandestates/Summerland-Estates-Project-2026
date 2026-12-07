@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import NavBar from '../components/NavBar';
 import Footer from '../components/Footer';
 import SEOHead from '../components/SEOHead';
@@ -24,23 +25,23 @@ import {
 } from '@/components/ui/accordion';
 import DirectoryGrid from '../components/DirectoryGrid';
 import { Search, Filter, Grid, List, X, Users, Loader2 } from 'lucide-react';
-import { fetchListings } from '../utils/listings';
+import { fetchDirectoryPage } from '../lib/directoryApi';
 import { getBlockedIds } from '../components/BlockUserButton';
 import { languages } from '../data/profileOptions';
 import ServiceCategoryPicker from '../components/ServiceCategoryPicker';
 import LocationAutocomplete from '../components/LocationAutocomplete';
-import { parseSearchIntent, intentScore, getServiceEmoji } from '../lib/searchIntent';
+import { parseSearchIntent, getServiceEmoji } from '../lib/searchIntent';
 import type { Listing, FilterState, PricingTier } from '../types';
 
 const SEARCH_EXAMPLES = [
   'What do you need help with?',
-  'Find a math tutor for my 10-year-old',
-  'Someone to pick my kids up from school',
-  'Move a couch upstairs',
-  'I need a birthday party planner',
-  'Find a personal trainer',
-  'Dog walker this weekend',
-  'Someone to clean my house',
+  'Find a private chef for a dinner party',
+  'Housekeeper for a estate in Aspen',
+  'Estate manager for a property in Miami',
+  'Wedding planner for a summer event',
+  'Security detail for a charity gala',
+  'Nanny or newborn care specialist',
+  'Event photographer for a holiday party',
 ];
 
 const experienceOptions = [
@@ -60,9 +61,10 @@ const comfortWithOptions = [
 ];
 
 export default function SearchPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [allListings, setAllListings] = useState<Listing[]>([]);
-  const [filteredListings, setFilteredListings] = useState<Listing[]>([]);
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [total, setTotal] = useState(0);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [currentPage, setCurrentPage] = useState(1);
   const [showFilters, setShowFilters] = useState(true);
@@ -105,23 +107,6 @@ export default function SearchPage() {
       setUserTier(tier);
     }
 
-    const loadListings = async () => {
-      try {
-        setLoading(true);
-        const blocked = new Set(getBlockedIds());
-        const data = (await fetchListings()).filter((l: Listing) => !blocked.has(l.id) && !blocked.has(l.slug));
-        setAllListings(data);
-        setFilteredListings(data);
-      } catch (err: any) {
-        console.error('Failed to load listings:', err);
-        setError(err.message || 'Failed to load profiles');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadListings();
-
     const placeholderTimer = setInterval(
       () => setPlaceholderIndex((i) => (i + 1) % SEARCH_EXAMPLES.length),
       3500
@@ -129,137 +114,30 @@ export default function SearchPage() {
     return () => clearInterval(placeholderTimer);
   }, []);
 
+  // Server-side search: filters + pagination run in Postgres via
+  // /api/directory — the table holds 60k+ rows, so nothing is downloaded
+  // wholesale anymore. Debounced so typing doesn't fire a request per key.
   useEffect(() => {
-    applyFilters();
-  }, [filters, searchQuery, allListings]);
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const blocked = new Set(getBlockedIds());
+        const merged: FilterState = { ...filters, searchQuery: searchQuery || filters.searchQuery };
+        const res = await fetchDirectoryPage(merged, currentPage, itemsPerPage);
+        setListings(res.items.filter((l) => !blocked.has(l.id) && !blocked.has(l.slug)));
+        setTotal(res.total);
+      } catch (err: any) {
+        console.error('Failed to load listings:', err);
+        setError(err.message || 'Failed to load profiles');
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, searchQuery, currentPage]);
 
-  const applyFilters = () => {
-    let filtered = [...allListings];
-
-    // Search query — loose Google-style matching with intent parsing
-    if (searchQuery) {
-      const intent = parseSearchIntent(searchQuery);
-      filtered = filtered
-        .map((listing) => ({ listing, score: intentScore(listing, searchQuery, intent) }))
-        .filter((x) => x.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((x) => x.listing);
-    }
-
-    // Category filter
-    if (filters.category && filters.category !== 'all') {
-      filtered = filtered.filter(
-        (listing) => listing.category.toLowerCase() === filters.category.toLowerCase()
-      );
-    }
-
-    // Location filter
-    if (filters.location && filters.location !== 'all') {
-      filtered = filtered.filter((listing) =>
-        listing.location.toLowerCase().includes(filters.location!.toLowerCase())
-      );
-    }
-
-    // Service categories — multi-select, matches role/offered services/skills/bio
-    const selectedServices = filters.titles?.length
-      ? filters.titles
-      : filters.title && filters.title !== 'all'
-        ? [filters.title]
-        : [];
-    if (selectedServices.length > 0) {
-      const wanted = selectedServices.map((s) => s.toLowerCase().replace(/-/g, ' '));
-      filtered = filtered.filter((listing) => {
-        const offered = (listing.servicesOffered || [])
-          .map((s: any) => (typeof s === 'string' ? s : s?.name || ''))
-          .join(' ')
-          .toLowerCase();
-        const haystack = [
-          listing.role,
-          offered,
-          (listing.skills || []).join(' '),
-          listing.bio,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .replace(/-/g, ' ');
-        return wanted.some((w) => haystack.includes(w));
-      });
-    }
-
-    // Available now
-    if (filters.availableNow) {
-      filtered = filtered.filter((listing) => listing.availability);
-    }
-
-    // Verified only
-    if (filters.verifiedOnly) {
-      filtered = filtered.filter((listing) => listing.verified);
-    }
-
-    // Drug test willing
-    if (filters.willingDrugTest) {
-      filtered = filtered.filter((listing) => listing.willingToDrugTest);
-    }
-
-    // Has car
-    if (filters.hasCar) {
-      filtered = filtered.filter((listing) => listing.hasCarAndInsurance);
-    }
-
-    // Language filter
-    if (filters.language && filters.language !== 'all') {
-      filtered = filtered.filter((listing) => 
-        listing.languages?.some(lang => lang.toLowerCase().includes(filters.language!.toLowerCase()))
-      );
-    }
-
-    // Years experience filter
-    if (filters.yearsExperience && filters.yearsExperience !== 'all') {
-      filtered = filtered.filter((listing) => {
-        const years = listing.experienceYears;
-        switch (filters.yearsExperience) {
-          case '0-2': return years >= 0 && years <= 2;
-          case '3-5': return years >= 3 && years <= 5;
-          case '6-10': return years >= 6 && years <= 10;
-          case '10+': return years > 10;
-          default: return true;
-        }
-      });
-    }
-
-    // Certifications filter
-    if (filters.certifications && filters.certifications.length > 0) {
-      filtered = filtered.filter((listing) =>
-        filters.certifications!.some(cert => 
-          listing.certifications?.some(c => c.toLowerCase().includes(cert.toLowerCase()))
-        )
-      );
-    }
-
-    // Comfort with filter
-    if (filters.comfortWith && filters.comfortWith.length > 0) {
-      filtered = filtered.filter((listing) => {
-        return filters.comfortWith!.every(comfort => {
-          switch (comfort) {
-            case 'Children': return listing.willingToWorkWithKids;
-            case 'Pets': return listing.willingToWorkWithAnimals;
-            case 'Travel': return listing.willingToTravel;
-            case 'Overnight': return listing.willingToStayOvernight;
-            case 'Live-In': return listing.willingToLiveOnSite;
-            default: return true;
-          }
-        });
-      });
-    }
-
-    // Profile status
-    if (filters.profileStatus && filters.profileStatus !== 'all') {
-      filtered = filtered.filter((listing) => listing.profileStatus === filters.profileStatus);
-    }
-
-    setFilteredListings(filtered);
-    setCurrentPage(1);
-  };
 
   const clearFilters = () => {
     setFilters({
@@ -303,9 +181,8 @@ export default function SearchPage() {
     }));
   };
 
-  const totalPages = Math.ceil(filteredListings.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const currentListings = filteredListings.slice(startIndex, startIndex + itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(total / itemsPerPage));
+  const currentListings = listings;
 
   const activeFilterCount = [
     filters.category !== 'all',
@@ -450,7 +327,7 @@ export default function SearchPage() {
 
             <div className="flex items-center gap-4">
               <span className="text-sm text-muted-foreground">
-                {filteredListings.length} results
+                {total} results
               </span>
               <div className="flex border border-border rounded-lg overflow-hidden">
                 <Button
@@ -524,6 +401,7 @@ export default function SearchPage() {
                       <AccordionContent>
                         <LocationAutocomplete
                           placeholder="City, state, or ZIP..."
+                          value={filters.location || ''}
                           defaultValue={filters.location || ''}
                           onLocationSelect={(loc) =>
                             setFilters(prev => ({
@@ -540,14 +418,6 @@ export default function SearchPage() {
                     <AccordionItem value="availability" className="border-b border-border">
                       <AccordionTrigger className="text-sm font-medium">Availability</AccordionTrigger>
                       <AccordionContent className="space-y-3">
-                        <div className="flex items-center space-x-2">
-                          <Checkbox
-                            id="availableNow"
-                            checked={filters.availableNow}
-                            onCheckedChange={(checked) => setFilters(prev => ({ ...prev, availableNow: !!checked }))}
-                          />
-                          <Label htmlFor="availableNow" className="text-sm cursor-pointer">Available Now</Label>
-                        </div>
                         <div className="flex items-center space-x-2">
                           <Checkbox
                             id="verifiedOnly"

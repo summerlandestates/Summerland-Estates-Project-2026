@@ -272,7 +272,25 @@ export default function EventDetailPage() {
           name: event.title,
           description: event.description,
           startDate: event.time ? `${event.date}T${event.time}` : event.date,
+          // Single-day events: endDate = next day keeps the event "current"
+          // through its date for rich-result eligibility.
+          endDate: (() => {
+            const d = new Date(`${event.date}T00:00:00`);
+            d.setDate(d.getDate() + 1);
+            return d.toISOString().slice(0, 10);
+          })(),
           ...(event.image_url ? { image: [event.image_url] } : {}),
+          performer: {
+            '@type': 'Organization',
+            name: event.organizer_name || 'Summerland Estates',
+          },
+          offers: {
+            '@type': 'Offer',
+            url: `https://summerlandestates.com/event/${event.id}`,
+            price: 0,
+            priceCurrency: 'USD',
+            availability: 'https://schema.org/InStock',
+          },
           eventStatus: 'https://schema.org/EventScheduled',
           eventAttendanceMode: event.is_online
             ? 'https://schema.org/OnlineEventAttendanceMode'

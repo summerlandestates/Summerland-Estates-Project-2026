@@ -51,6 +51,7 @@ const OpenRolesPage = lazyRetry(() => import('./pages/OpenRolesPage'));
 const AdminJobsPage = lazyRetry(() => import('./pages/AdminJobsPage'));
 const AdminJobEditPage = lazyRetry(() => import('./pages/AdminJobEditPage'));
 const MyJobsPage = lazyRetry(() => import('./pages/MyJobsPage'));
+const ClaimProfilePage = lazyRetry(() => import('./pages/ClaimProfilePage'));
 const JobApplicantsPage = lazyRetry(() => import('./pages/JobApplicantsPage'));
 const JobDetailPage = lazyRetry(() => import('./pages/JobDetailPage'));
 const ServiceRequestDetailPage = lazyRetry(() => import('./pages/ServiceRequestDetailPage'));
@@ -80,6 +81,7 @@ const AdminPromoCodesPage = lazyRetry(() => import('./pages/AdminPromoCodesPage'
 const HowItWorksPage = lazyRetry(() => import('./pages/HowItWorksPage'));
 const ServicesPage = lazyRetry(() => import('./pages/ServicesPage'));
 const AuthCallbackPage = lazyRetry(() => import('./pages/AuthCallbackPage'));
+const NotFoundPage = lazyRetry(() => import('./pages/NotFoundPage'));
 
 const RouteLoader = () => (
   <div className="min-h-screen flex items-center justify-center bg-background">
@@ -128,6 +130,7 @@ function AppRoutes() {
             <Route path="/admin/settings" element={<Private title="Admin: Admin Settings"><AdminSettingsPage /></Private>} />
           </Route>
           <Route path="/profile/:slug" element={<ProfilePage />} />
+          <Route path="/claim-profile/:id" element={<ClaimProfilePage />} />
           <Route path="/add-listing" element={<AddListingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />
@@ -189,7 +192,7 @@ function AppRoutes() {
           <Route path="/jobs" element={<Navigate to="/open-roles" replace />} />
           <Route path="/placements" element={<Navigate to="/open-roles" replace />} />
           <Route path="/register" element={<Navigate to="/add-listing" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
       </PageTransition>

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,16 @@ export default function SignupPage() {
   const [oauthProvider, setOauthProvider] = useState<'google' | 'linkedin' | null>(null);
   const { signUp } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextParam = searchParams.get('next');
+
+  // Stash the return destination up front so OAuth redirects (which lose the
+  // query string) still land the new member back on the gated job page.
+  useEffect(() => {
+    if (nextParam) {
+      try { sessionStorage.setItem('post_auth_next', nextParam); } catch {}
+    }
+  }, [nextParam]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,8 +52,14 @@ export default function SignupPage() {
 
     setLoading(true);
 
+    // Preserve the return destination (e.g. a gated job page) and attribute
+    // the signup source for admin stats.
+    if (nextParam) sessionStorage.setItem('post_auth_next', nextParam);
+    let signupSource: string | null = null;
+    try { signupSource = localStorage.getItem('signup_source'); localStorage.removeItem('signup_source'); } catch {}
     const { error } = await signUp(email, password, {
       full_name: name,
+      ...(signupSource ? { signup_source: signupSource } : {}),
     });
     
     if (error) {

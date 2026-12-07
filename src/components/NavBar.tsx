@@ -48,6 +48,8 @@ export default function NavBar({ currentPage = '' }: NavBarProps) {
   const [profileFullName, setProfileFullName] = useState<string | null>(null);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const resourcesCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [openNavMenu, setOpenNavMenu] = useState<string | null>(null);
+  const navMenuTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
 
@@ -79,8 +81,21 @@ export default function NavBar({ currentPage = '' }: NavBarProps) {
       if (resourcesCloseTimer.current) {
         clearTimeout(resourcesCloseTimer.current);
       }
+      if (navMenuTimer.current) {
+        clearTimeout(navMenuTimer.current);
+      }
     };
   }, []);
+
+  const showNavMenu = (key: string) => {
+    if (navMenuTimer.current) clearTimeout(navMenuTimer.current);
+    setOpenNavMenu(key);
+  };
+
+  const hideNavMenu = () => {
+    if (navMenuTimer.current) clearTimeout(navMenuTimer.current);
+    navMenuTimer.current = setTimeout(() => setOpenNavMenu(null), 140);
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -191,126 +206,97 @@ export default function NavBar({ currentPage = '' }: NavBarProps) {
               </NavigationMenuItem>
 
               <NavigationMenuItem>
-                <NavigationMenuTrigger
-                  className={`text-base font-normal transition-all duration-300 cursor-pointer hover:text-[#A89F91] relative pb-1 ${
-                    isPage('jobs')
-                      ? 'text-[#A89F91] font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#A89F91] after:rounded-full'
-                      : 'text-gray-700'
-                  }`}
+                <div
+                  className="relative"
+                  onMouseEnter={() => showNavMenu('jobs')}
+                  onMouseLeave={hideNavMenu}
                 >
-                  Jobs
-                </NavigationMenuTrigger>
-                <NavigationMenuContent>
-                  <ul className="grid w-[400px] gap-2 p-4 bg-background/95 backdrop-blur-sm rounded-xl shadow-lg border border-gray-100">
-                    <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/post-job"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">Post a Job</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Full-time, part-time, or contract appointments
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                    <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/service-requests"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">Service Requests</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Short-term service opportunities
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                    <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/open-roles"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">View Jobs &amp; Service Requests</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Browse all available positions and service needs
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                  </ul>
-                </NavigationMenuContent>
+                  <button
+                    type="button"
+                    onClick={() => setOpenNavMenu(openNavMenu === 'jobs' ? null : 'jobs')}
+                    className={`inline-flex items-center gap-1 text-base font-normal transition-all duration-300 cursor-pointer hover:text-[#A89F91] relative pb-1 ${
+                      isPage('jobs') || openNavMenu === 'jobs'
+                        ? 'text-[#A89F91] font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#A89F91] after:rounded-full'
+                        : 'text-gray-700'
+                    }`}
+                  >
+                    Jobs
+                    <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${openNavMenu === 'jobs' ? 'rotate-180' : ''}`} />
+                  </button>
+                  <div
+                    onMouseEnter={() => showNavMenu('jobs')}
+                    onMouseLeave={hideNavMenu}
+                    className={`absolute left-1/2 -translate-x-1/2 top-full z-50 mt-2 w-[400px] rounded-xl border border-gray-100 bg-background/95 backdrop-blur-sm p-4 shadow-lg transition-all duration-200 ${
+                      openNavMenu === 'jobs'
+                        ? 'pointer-events-auto visible translate-y-0 opacity-100'
+                        : 'pointer-events-none invisible -translate-y-2 opacity-0'
+                    }`}
+                  >
+                    <div className="grid gap-2">
+                      <Link to="/post-job" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">Post a Job</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Full-time, part-time, or contract appointments</p>
+                      </Link>
+                      <Link to="/service-requests" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">Service Requests</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Short-term service opportunities</p>
+                      </Link>
+                      <Link to="/open-roles" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">View Jobs &amp; Service Requests</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Browse all available positions and service needs</p>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
               </NavigationMenuItem>
 
               <NavigationMenuItem>
-                <NavigationMenuTrigger
-                  className={`text-base font-normal transition-colors cursor-pointer hover:text-primary ${
-                    isPage('collective', 'news')
-                      ? 'text-primary font-semibold'
-                      : 'text-foreground'
-                  }`}
+                <div
+                  className="relative"
+                  onMouseEnter={() => showNavMenu('collective')}
+                  onMouseLeave={hideNavMenu}
                 >
-                  Collective
-                </NavigationMenuTrigger>
-                <NavigationMenuContent>
-                  <ul className="grid w-[400px] gap-2 p-4 bg-background/95 backdrop-blur-sm rounded-xl shadow-lg border border-gray-100">
-                    <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/collective"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">Join Your Community</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Connect with your local estate community
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                                        <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/news"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">News</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Estate management insights
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                    <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/recognition"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">Estate Services Recognition</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Celebrating excellence in the industry
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                    <li>
-                      <NavigationMenuLink asChild>
-                        <Link
-                          to="/events"
-                          className="block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91] focus:bg-[#A89F91]/10 focus:text-[#A89F91]"
-                        >
-                          <div className="text-sm font-medium leading-none">Events</div>
-                          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                            Industry events and networking opportunities
-                          </p>
-                        </Link>
-                      </NavigationMenuLink>
-                    </li>
-                  </ul>
-                </NavigationMenuContent>
+                  <button
+                    type="button"
+                    onClick={() => setOpenNavMenu(openNavMenu === 'collective' ? null : 'collective')}
+                    className={`inline-flex items-center gap-1 text-base font-normal transition-colors cursor-pointer hover:text-primary ${
+                      isPage('collective', 'news') || openNavMenu === 'collective'
+                        ? 'text-primary font-semibold'
+                        : 'text-foreground'
+                    }`}
+                  >
+                    Collective
+                    <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${openNavMenu === 'collective' ? 'rotate-180' : ''}`} />
+                  </button>
+                  <div
+                    onMouseEnter={() => showNavMenu('collective')}
+                    onMouseLeave={hideNavMenu}
+                    className={`absolute left-1/2 -translate-x-1/2 top-full z-50 mt-2 w-[400px] rounded-xl border border-gray-100 bg-background/95 backdrop-blur-sm p-4 shadow-lg transition-all duration-200 ${
+                      openNavMenu === 'collective'
+                        ? 'pointer-events-auto visible translate-y-0 opacity-100'
+                        : 'pointer-events-none invisible -translate-y-2 opacity-0'
+                    }`}
+                  >
+                    <div className="grid gap-2">
+                      <Link to="/collective" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">Join Your Community</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Connect with your local estate community</p>
+                      </Link>
+                      <Link to="/news" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">News</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Estate management insights</p>
+                      </Link>
+                      <Link to="/recognition" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">Estate Services Recognition</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Celebrating excellence in the industry</p>
+                      </Link>
+                      <Link to="/events" onClick={() => setOpenNavMenu(null)} className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]">
+                        <div className="text-sm font-medium leading-none">Events</div>
+                        <p className="mt-1 text-sm leading-snug text-muted-foreground">Industry events and networking opportunities</p>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
               </NavigationMenuItem>
 
               <NavigationMenuItem>
@@ -384,7 +370,7 @@ export default function NavBar({ currentPage = '' }: NavBarProps) {
                         <p className="mt-1 text-sm leading-snug text-muted-foreground">How we protect your data</p>
                       </Link>
                       <Link
-                        to="/terms"
+                        to="/pages/standards"
                         className="block rounded-lg p-3 transition-all duration-300 hover:bg-[#A89F91]/10 hover:text-[#A89F91]"
                       >
                         <div className="text-sm font-medium leading-none">Standards & Conduct</div>
@@ -698,7 +684,7 @@ export default function NavBar({ currentPage = '' }: NavBarProps) {
                 Privacy & Confidentiality
               </button>
               <button
-                onClick={() => handleNavigation('/terms')}
+                onClick={() => handleNavigation('/pages/standards')}
                 className="w-full text-left px-4 py-3 rounded-lg text-foreground hover:bg-muted transition-colors"
               >
                 Standards & Conduct

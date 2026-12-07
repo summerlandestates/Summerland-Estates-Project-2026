@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import NavBar from '../components/NavBar';
 import Footer from '../components/Footer';
 import SEOHead from '../components/SEOHead';
@@ -190,8 +190,14 @@ export default function RecognitionPage() {
                   <Card key={employee.id} className="overflow-hidden hover:shadow-lg transition-shadow">
                     <CardContent className="p-6">
                       <div className="flex items-center justify-center mb-4">
-                        <div className="w-20 h-20 rounded-full bg-[#A89F91]/20 flex items-center justify-center">
-                          <Award className="w-10 h-10 text-[#A89F91]" />
+                        <div className="w-20 h-20 rounded-full bg-[#A89F91]/20 flex items-center justify-center overflow-hidden">
+                          {employee.image ? (
+                            <img src={employee.image} alt={employee.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-2xl font-heading font-bold text-[#8A8279]">
+                              {employee.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="text-center">
@@ -200,7 +206,9 @@ export default function RecognitionPage() {
                           {employee.date}
                         </Badge>
                         <h3 className="text-xl font-heading font-semibold text-foreground mb-1">
-                          {employee.name}
+                          <Link to={`/search?q=${encodeURIComponent(employee.name)}`} className="hover:text-[#8A8279] hover:underline">
+                            {employee.name}
+                          </Link>
                         </h3>
                         <p className="text-[#A89F91] font-medium mb-1">{employee.title}</p>
                         <p className="text-sm text-muted-foreground mb-4">{employee.location}</p>
@@ -270,7 +278,7 @@ export default function RecognitionPage() {
                   2026 Annual Awards Coming Soon
                 </h3>
                 <p className="text-muted-foreground max-w-xl mx-auto mb-6">
-                  Nominations for the 2026 Annual Industry Honors will open in October. 
+                  Nominations for the 2026 Annual Industry Honors are now open.
                   Categories include Estate Manager of the Year, Rising Star, and Lifetime Achievement.
                 </p>
                 <Button className="bg-[#A89F91] hover:bg-[#8A8279]">

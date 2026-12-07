@@ -602,7 +602,7 @@ export default function HowItWorksPage() {
                 <div className="responsibility-icon w-12 h-12 rounded-xl bg-[#A89F91]/10 flex items-center justify-center">
                   <BadgeCheck className="w-6 h-6 text-[#A89F91]" />
                 </div>
-                <h3 className="text-xl font-heading font-bold text-foreground">Identity Verification</h3>
+                <h3 className="text-xl font-heading font-bold text-foreground">What Verification Means</h3>
               </div>
               <p className="text-muted-foreground mb-4">
                 Some users may choose to verify their identity through one of our third-party verification partners. Identity verification simply confirms that the verification process was successfully completed.
@@ -764,7 +764,7 @@ export default function HowItWorksPage() {
           <div className="scroll-animate delay-3 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-8 text-center">
             <div className="flex items-center justify-center gap-3 mb-3">
               <AlertCircle className="w-8 h-8 text-amber-600" />
-              <h3 className="text-xl font-heading font-bold text-amber-900">Trust Your Instincts</h3>
+              <h3 className="text-xl font-heading font-bold text-amber-900">Your Safety Comes First</h3>
             </div>
             <p className="text-amber-800 text-lg">
               If something doesn't feel right, don't move forward.

@@ -18,13 +18,14 @@ import UpgradePromptDialog from '@/components/UpgradePromptDialog';
 import type { MeteredFeature } from '@/lib/plans';
 import ReportButton from '@/components/ReportButton';
 import MapLocationLink from '../components/MapLocationLink';
-import { ArrowLeft, Briefcase, DollarSign, Calendar, Mail, Phone, User, Building2, Loader2, Send, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Briefcase, DollarSign, Calendar, Mail, Phone, User, Building2, Loader2, Send, CheckCircle, Lock } from 'lucide-react';
 
 interface JobPosting {
   id: string;
   job_title: string;
   job_category: string;
   job_description: string;
+  members_only?: boolean;
   location: string;
   salary_range: string;
   employment_types: string[];
@@ -252,6 +253,17 @@ export default function JobDetailPage() {
     });
   };
 
+  // DB stores "07:00:00" — display as "7:00 AM".
+  const formatTime = (t?: string | null) => {
+    if (!t) return null;
+    const m = /^(\d{1,2}):(\d{2})/.exec(t.trim());
+    if (!m) return t;
+    let h = parseInt(m[1], 10);
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${h}:${m[2]} ${ap}`;
+  };
+
   const getEmploymentTypeBadge = (type: string) => {
     const colors: Record<string, string> = {
       'full-time': 'bg-green-100 text-green-700',
@@ -296,6 +308,42 @@ export default function JobDetailPage() {
     );
   }
 
+  const isLoggedIn = !!user;
+  const membersOnly = job.members_only === true;
+  // Public summary: first couple of sentences, never the full description.
+  const jobSummary = (() => {
+    const d = (job.job_description || '').trim();
+    if (d.length <= 320) return d;
+    const cut = d.slice(0, 320);
+    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    return (end > 120 ? cut.slice(0, end + 1) : cut) + '…';
+  })();
+  const goToSignup = () => {
+    try { localStorage.setItem('signup_source', 'job_page'); } catch {}
+    navigate(`/signup?next=${encodeURIComponent(`/job/${job.id}`)}`);
+  };
+  const gateCard = (
+    <Card className="p-8 bg-white border border-gray-100 rounded-2xl shadow-lg text-center">
+      <Lock className="w-10 h-10 mx-auto mb-3 text-[#A89F91]" />
+      <h2 className="text-xl font-heading font-bold text-foreground mb-2">
+        {membersOnly ? 'Members-only job' : 'Create your free account'}
+      </h2>
+      <p className="text-sm text-muted-foreground mb-5 max-w-md mx-auto">
+        {membersOnly
+          ? 'This is a members-only posting. Sign in or create a free account to view the full job and apply.'
+          : 'Job listings are public, but the full description and Apply button require a free Summerland Estates account — it takes under a minute.'}
+      </p>
+      <Button onClick={goToSignup} className="bg-[#A89F91] hover:bg-[#948979] text-white rounded-full px-8">
+        {membersOnly ? 'Sign in / Join free' : 'Create your free account'}
+      </Button>
+      {!membersOnly && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Already a member? <button className="underline" onClick={() => { try { localStorage.setItem('signup_source', 'job_page'); } catch {} navigate(`/login?next=${encodeURIComponent(`/job/${job.id}`)}`); }}>Log in</button>
+        </p>
+      )}
+    </Card>
+  );
+
   const jobSchema = job ? {
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
@@ -315,6 +363,39 @@ export default function JobDetailPage() {
     },
   } : undefined;
 
+  // FAQPage schema synthesized from the job's own fields — lets search engines
+  // and AI assistants answer "pay / requirements / how to apply" directly.
+  const jobFaqSchema = job ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: `What does the ${job.job_title} position pay?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: job.salary_range || 'Compensation is listed in the full job description for Summerland Estates members.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: `What are the requirements for the ${job.job_title} role?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: job.qualifications || 'See the full job description for detailed requirements and qualifications.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How do I apply for this job?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Create a free Summerland Estates account to view the full description and apply directly through the platform.',
+        },
+      },
+    ].filter((q) => q.acceptedAnswer.text),
+  } : undefined;
+
   return (
     <div className="min-h-screen bg-background page-transition">
       {job && (
@@ -322,7 +403,7 @@ export default function JobDetailPage() {
           title={`${job.job_title} - ${job.location} | Estate Jobs`}
           description={(job.job_description || `${job.job_title} position in ${job.location} via Summerland Estates`).slice(0, 160)}
           canonical={`/job/${job.id}`}
-          schema={jobSchema}
+          schema={jobSchema && jobFaqSchema ? [jobSchema, jobFaqSchema] : jobSchema || jobFaqSchema}
         />
       )}
       <NavBar currentPage="" />
@@ -339,6 +420,9 @@ export default function JobDetailPage() {
             Back to Jobs
           </Button>
 
+          {membersOnly && !isLoggedIn ? (
+            <div className="max-w-xl mx-auto">{gateCard}</div>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Main Content */}
             <div className="lg:col-span-2 space-y-6">
@@ -394,14 +478,30 @@ export default function JobDetailPage() {
                 </div>
               </Card>
 
-              {/* Job Description */}
+              {/* Job Description — public gets a summary; full text needs an account */}
               <Card className="p-8 bg-white border border-gray-100 rounded-2xl shadow-lg">
                 <h2 className="text-xl font-heading font-bold text-foreground mb-4 pb-3 border-b border-gray-100">
                   Job Description
                 </h2>
-                <p className="text-foreground leading-relaxed whitespace-pre-wrap">
-                  {job.job_description}
-                </p>
+                {isLoggedIn ? (
+                  <p className="text-foreground leading-relaxed whitespace-pre-wrap">
+                    {job.job_description}
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-foreground leading-relaxed whitespace-pre-wrap">
+                      {jobSummary}
+                    </p>
+                    <div className="mt-5 rounded-xl border border-dashed border-[#d6cdc0] bg-[#fbf8f3] p-4">
+                      <p className="text-sm text-[#6b665f] mb-3">
+                        The full description, requirements, and qualifications are available to free members.
+                      </p>
+                      <Button size="sm" onClick={goToSignup} className="bg-[#A89F91] hover:bg-[#948979] text-white rounded-full">
+                        Unlock full job — it's free
+                      </Button>
+                    </div>
+                  </>
+                )}
               </Card>
 
               {/* Schedule & Hours */}
@@ -421,11 +521,11 @@ export default function JobDetailPage() {
                     </div>
                     <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                       <span className="text-muted-foreground">Start Time</span>
-                      <span className="font-medium">{job.start_time || 'Flexible'}</span>
+                      <span className="font-medium">{formatTime(job.start_time) || 'Flexible'}</span>
                     </div>
                     <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                       <span className="text-muted-foreground">End Time</span>
-                      <span className="font-medium">{job.end_time || 'Flexible'}</span>
+                      <span className="font-medium">{formatTime(job.end_time) || 'Flexible'}</span>
                     </div>
                   </div>
                   <div className="space-y-3">
@@ -566,13 +666,18 @@ export default function JobDetailPage() {
                       <p className="font-medium text-foreground">Application Submitted</p>
                       <p className="text-sm text-muted-foreground mt-1">The employer will review your application.</p>
                     </div>
+                  ) : !isLoggedIn ? (
+                    <div className="text-center py-2">
+                      <Lock className="w-8 h-8 mx-auto mb-2 text-[#A89F91]" />
+                      <p className="text-sm text-muted-foreground mb-4">
+                        Create a free account to view the full job and apply — takes under a minute.
+                      </p>
+                      <Button onClick={goToSignup} className="w-full bg-[#A89F91] hover:bg-[#948979] text-white rounded-full">
+                        Create free account & apply
+                      </Button>
+                    </div>
                   ) : (
                     <form onSubmit={handleApply} className="space-y-4">
-                      {!user && (
-                        <p className="text-sm text-muted-foreground mb-2">
-                          Please sign in to apply.
-                        </p>
-                      )}
                       <div>
                         <Label htmlFor="apply-name" className="text-sm">Your Name</Label>
                         <Input
@@ -729,6 +834,7 @@ export default function JobDetailPage() {
               </div>
             </div>
           </div>
+          )}
         </div>
       </main>
 
