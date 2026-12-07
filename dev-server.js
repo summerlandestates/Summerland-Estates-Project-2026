@@ -32,6 +32,20 @@ app.use('/api/supa', async (req, res) => {
       return res.status(500).json({ error: 'Supabase not configured' });
     }
     const suffix = req.originalUrl.replace(/^\/api\/supa/, '') || '/';
+    // Vercel catch-all functions can inject the matched segments as `path`/
+    // `route` query params — strip them so PostgREST sees a clean query.
+    const sepIdx = suffix.indexOf('?');
+    let path = suffix;
+    let qs = '';
+    if (sepIdx >= 0) {
+      path = suffix.slice(0, sepIdx);
+      qs = suffix.slice(sepIdx + 1);
+    }
+    const params = new URLSearchParams(qs);
+    params.delete('path');
+    params.delete('route');
+    const cleanQs = params.toString();
+    const target = SUPABASE_URL + path + (cleanQs ? `?${cleanQs}` : '');
     const headers = {};
     for (const [key, value] of Object.entries(req.headers)) {
       if (!SUPA_PROXY_HOP_BY_HOP.has(key.toLowerCase())) headers[key] = value;
@@ -42,7 +56,7 @@ app.use('/api/supa', async (req, res) => {
         ? JSON.stringify(req.body)
         : req;
     }
-    const upstream = await fetch(SUPABASE_URL + suffix, {
+    const upstream = await fetch(target, {
       method: req.method,
       headers,
       body,
