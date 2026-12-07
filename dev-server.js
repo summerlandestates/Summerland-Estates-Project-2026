@@ -53,23 +53,33 @@ app.use('/api/supa', async (req, res) => {
     // candidate after a second decode too, or it leaks upstream verbatim.
     const deepDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
     const isPathy = (s) => s.includes('/') || deepDecode(s).includes('/');
-    const slashKey = [...params.keys()].find(isPathy);
-    const pathVals = params.getAll('path');
-    const routeVals = params.getAll('route');
-    // path=/route= are legit PostgREST filter names — only treat them as
-    // routing artifacts when they look like injected path segments.
-    const pathIsArtifact = pathVals.length > 1 || pathVals.some(isPathy);
-    const routeIsArtifact = routeVals.length > 1 || routeVals.some(isPathy);
+    // A param whose decoded value IS a supabase path (rest/v1/..., auth/v1/...)
+    // can only be a routing artifact — Vercel injects the wildcard match under
+    // its own name (?match=rest/v1/x for :match*), so the artifact key varies.
+    // Legit PostgREST values start with operators (eq., in.(, etc.), never a
+    // supabase route — so value-based detection can't hit real filters.
+    const isRouteValue = (s) => /^(rest|auth|storage|realtime|functions)\/v?\d*\//.test(deepDecode(s));
+    const artifactKeys = [];
+    const rebuiltFromVals = [];
+    // path=/route=/match= with multiple values = Vercel splitting segments.
+    for (const k of ['path', 'route', 'match']) {
+      const vals = params.getAll(k);
+      if (vals.length > 1) {
+        artifactKeys.push(k);
+        rebuiltFromVals.push(vals.map(deepDecode).join('/'));
+      }
+    }
+    for (const [k, v] of params.entries()) {
+      if (k === '__p' || isPathy(k) || isRouteValue(v) ||
+          ((k === 'path' || k === 'route' || k === 'match') && isPathy(v))) {
+        if (!artifactKeys.includes(k)) artifactKeys.push(k);
+        const dv = isRouteValue(v) ? deepDecode(v) : (isPathy(k) ? deepDecode(k) : '');
+        if (dv) rebuiltFromVals.push(dv);
+      }
+    }
     const rebuilt =
-      deepDecode(params.get('__p') || '') ||
-      (slashKey ? deepDecode(slashKey) : '') ||
-      (pathIsArtifact ? pathVals.map(deepDecode).join('/') : '') ||
-      (routeIsArtifact ? routeVals.map(deepDecode).join('/') : '') ||
-      '';
-    params.delete('__p');
-    if (slashKey) params.delete(slashKey);
-    if (pathIsArtifact) params.delete('path');
-    if (routeIsArtifact) params.delete('route');
+      deepDecode(params.get('__p') || '') || rebuiltFromVals.join('/') || '';
+    for (const k of artifactKeys) params.delete(k);
     if ((!path || path === '/') && rebuilt) {
       path = '/' + rebuilt.replace(/^\/+/, '');
     }
