@@ -108,11 +108,15 @@ export default function SignupPage() {
                 onError={handleGoogleError}
                 disabled={loading || oauthProvider !== null}
               />
-              <LinkedInSignIn
-                onStart={() => setOauthProvider('linkedin')}
-                onError={(msg) => { setOauthProvider(null); handleGoogleError(msg); }}
-                disabled={loading || oauthProvider !== null}
-              />
+              {/* LinkedIn hidden until the OAuth app is configured — set
+                  VITE_LINKEDIN_ENABLED=true to re-enable */}
+              {import.meta.env.VITE_LINKEDIN_ENABLED === 'true' && (
+                <LinkedInSignIn
+                  onStart={() => setOauthProvider('linkedin')}
+                  onError={(msg) => { setOauthProvider(null); handleGoogleError(msg); }}
+                  disabled={loading || oauthProvider !== null}
+                />
+              )}
 
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
