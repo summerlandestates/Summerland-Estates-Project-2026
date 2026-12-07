@@ -31,6 +31,9 @@ app.use('/api/supa', async (req, res) => {
     if (!SUPABASE_URL) {
       return res.status(500).json({ error: 'Supabase not configured' });
     }
+    // TEMP debug: echo the raw incoming URL so we can see exactly what
+    // Vercel delivers to the function (header-safe encoding).
+    res.setHeader('x-supa-dbg', encodeURIComponent(req.originalUrl).slice(0, 200));
     const suffix = req.originalUrl.replace(/^\/api\/supa/, '') || '/';
     const sepIdx = suffix.indexOf('?');
     let path = sepIdx >= 0 ? suffix.slice(0, sepIdx) : suffix;
@@ -74,6 +77,8 @@ app.use('/api/supa', async (req, res) => {
     const target = SUPABASE_URL + path + (cleanQs ? `?${cleanQs}` : '');
     // Lets us verify what was forwarded from the browser devtools.
     res.setHeader('x-supa-proxy-path', path || '/');
+    // TEMP debug: echo the exact upstream URL we are about to request.
+    res.setHeader('x-supa-fwd', encodeURIComponent(target).slice(0, 200));
     const headers = {};
     for (const [key, value] of Object.entries(req.headers)) {
       if (!SUPA_PROXY_HOP_BY_HOP.has(key.toLowerCase())) headers[key] = value;
