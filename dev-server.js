@@ -45,6 +45,18 @@ app.use('/api/supa', async (req, res) => {
     params.delete('path');
     params.delete('route');
     if (pOverride) path = '/' + pOverride.replace(/^\/+/, '');
+    // Vercel's rewrite drops the __p= key and appends the deep path as a
+    // bare query param (?rest/v1/listings) — PostgREST params never contain
+    // "/" in their names, so any slash-bearing param name IS the path.
+    if (!path) {
+      for (const key of params.keys()) {
+        if (key.includes('/')) {
+          path = '/' + key.replace(/^\/+/, '');
+          params.delete(key);
+          break;
+        }
+      }
+    }
     const cleanQs = params.toString();
     const target = SUPABASE_URL + path + (cleanQs ? `?${cleanQs}` : '');
     const headers = {};
