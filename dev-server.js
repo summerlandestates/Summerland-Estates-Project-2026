@@ -32,18 +32,19 @@ app.use('/api/supa', async (req, res) => {
       return res.status(500).json({ error: 'Supabase not configured' });
     }
     const suffix = req.originalUrl.replace(/^\/api\/supa/, '') || '/';
-    // Vercel catch-all functions can inject the matched segments as `path`/
-    // `route` query params — strip them so PostgREST sees a clean query.
+    // The deep path can arrive three ways depending on Vercel routing:
+    //   1. in the URL itself — /api/supa/rest/v1/... (express/catch-all match)
+    //   2. as ?__p=rest/v1/... via the vercel.json fallback rewrite
+    //   3. as ?path=/?route= injected catch-all params — stripped either way
     const sepIdx = suffix.indexOf('?');
-    let path = suffix;
-    let qs = '';
-    if (sepIdx >= 0) {
-      path = suffix.slice(0, sepIdx);
-      qs = suffix.slice(sepIdx + 1);
-    }
+    let path = sepIdx >= 0 ? suffix.slice(0, sepIdx) : suffix;
+    const qs = sepIdx >= 0 ? suffix.slice(sepIdx + 1) : '';
     const params = new URLSearchParams(qs);
+    const pOverride = params.get('__p');
+    params.delete('__p');
     params.delete('path');
     params.delete('route');
+    if (pOverride) path = '/' + pOverride.replace(/^\/+/, '');
     const cleanQs = params.toString();
     const target = SUPABASE_URL + path + (cleanQs ? `?${cleanQs}` : '');
     const headers = {};

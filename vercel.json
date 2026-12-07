@@ -10,6 +10,10 @@
       "destination": "/api/sitemap.xml"
     },
     {
+      "source": "/api/supa/:match*",
+      "destination": "/api/supa?__p=:match*"
+    },
+    {
       "source": "/:path((?!api/).*)",
       "destination": "/index.html"
     }
