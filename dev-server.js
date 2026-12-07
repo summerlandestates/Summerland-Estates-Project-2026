@@ -32,33 +32,37 @@ app.use('/api/supa', async (req, res) => {
       return res.status(500).json({ error: 'Supabase not configured' });
     }
     const suffix = req.originalUrl.replace(/^\/api\/supa/, '') || '/';
-    // The deep path can arrive three ways depending on Vercel routing:
-    //   1. in the URL itself — /api/supa/rest/v1/... (express/catch-all match)
-    //   2. as ?__p=rest/v1/... via the vercel.json fallback rewrite
-    //   3. as ?path=/?route= injected catch-all params — stripped either way
     const sepIdx = suffix.indexOf('?');
     let path = sepIdx >= 0 ? suffix.slice(0, sepIdx) : suffix;
     const qs = sepIdx >= 0 ? suffix.slice(sepIdx + 1) : '';
     const params = new URLSearchParams(qs);
-    const pOverride = params.get('__p');
-    params.delete('__p');
-    params.delete('path');
-    params.delete('route');
-    if (pOverride) path = '/' + pOverride.replace(/^\/+/, '');
-    // Vercel's rewrite drops the __p= key and appends the deep path as a
-    // bare query param (?rest/v1/listings) — PostgREST params never contain
-    // "/" in their names, so any slash-bearing param name IS the path.
+    // The deep path arrives in different shapes depending on which Vercel
+    // route matched (rewrite, catch-all injection, or direct URL). When the
+    // URL has no path, reconstruct it from whichever form shows up:
+    //   ?__p=rest/v1/x        vercel.json rewrite
+    //   ?rest/v1/x            rewrite with the key dropped (bare param name)
+    //   ?path=rest&path=v1    [...path] catch-all injection (repeated params)
+    //   ?path=rest/v1/x       catch-all injection (single param)
+    //   ?route=rest/v1/x      [...route] catch-all injection
     if (!path) {
-      for (const key of params.keys()) {
-        if (key.includes('/')) {
-          path = '/' + key.replace(/^\/+/, '');
-          params.delete(key);
-          break;
-        }
-      }
+      const slashKey = [...params.keys()].find((k) => k.includes('/'));
+      const rebuilt =
+        params.get('__p') ||
+        slashKey ||
+        (params.getAll('path').length ? params.getAll('path').join('/') : '') ||
+        params.get('route') ||
+        '';
+      if (rebuilt) path = '/' + rebuilt.replace(/^\/+/, '');
+      // These params only exist as routing artifacts — never forward them.
+      params.delete('__p');
+      if (slashKey) params.delete(slashKey);
+      params.delete('path');
+      params.delete('route');
     }
     const cleanQs = params.toString();
     const target = SUPABASE_URL + path + (cleanQs ? `?${cleanQs}` : '');
+    // Lets us verify what was forwarded from the browser devtools.
+    res.setHeader('x-supa-proxy-path', path || '/');
     const headers = {};
     for (const [key, value] of Object.entries(req.headers)) {
       if (!SUPA_PROXY_HOP_BY_HOP.has(key.toLowerCase())) headers[key] = value;
