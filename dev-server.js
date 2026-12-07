@@ -61,7 +61,14 @@ app.use('/api/supa', async (req, res) => {
     const isRouteValue = (s) => /^(rest|auth|storage|realtime|functions)\/v?\d*\//.test(deepDecode(s));
     const artifactKeys = [];
     const rebuiltFromVals = [];
-    // path=/route=/match= with multiple values = Vercel splitting segments.
+    // Vercel catch-all params arrive under names like route/path/match — and
+    // can be literally prefixed with dots (the [...route] / [...path] folder
+    // names leak in as ?...route= or bare ?...route). Dot-prefixed keys can
+    // never be legit PostgREST filters.
+    const isArtifactKey = (k) =>
+      k === '__p' || k.startsWith('.') || isPathy(k);
+    const isSegmentKey = (k) =>
+      ['path', 'route', 'match'].includes(k.replace(/^\.+/, ''));
     for (const k of ['path', 'route', 'match']) {
       const vals = params.getAll(k);
       if (vals.length > 1) {
@@ -70,10 +77,11 @@ app.use('/api/supa', async (req, res) => {
       }
     }
     for (const [k, v] of params.entries()) {
-      if (k === '__p' || isPathy(k) || isRouteValue(v) ||
-          ((k === 'path' || k === 'route' || k === 'match') && isPathy(v))) {
+      if (isArtifactKey(k) || isRouteValue(v) ||
+          (isSegmentKey(k) && (isPathy(v) || v === '' || isRouteValue(v)))) {
         if (!artifactKeys.includes(k)) artifactKeys.push(k);
-        const dv = isRouteValue(v) ? deepDecode(v) : (isPathy(k) ? deepDecode(k) : '');
+        const dv = (isRouteValue(v) || (isSegmentKey(k) && v)) ? deepDecode(v)
+                 : (isPathy(k) ? deepDecode(k) : '');
         if (dv) rebuiltFromVals.push(dv);
       }
     }
