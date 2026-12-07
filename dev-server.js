@@ -37,28 +37,33 @@ app.use('/api/supa', async (req, res) => {
     const qs = sepIdx >= 0 ? suffix.slice(sepIdx + 1) : '';
     const params = new URLSearchParams(qs);
     // The deep path arrives in different shapes depending on which Vercel
-    // route matched (rewrite, catch-all injection, or direct URL). When the
-    // URL has no path, reconstruct it from whichever form shows up:
+    // route matched — and it can arrive BOTH in the URL AND duplicated as a
+    // query artifact. Strip the artifacts unconditionally, then reconstruct
+    // the path from them only when the URL itself doesn't carry it:
     //   ?__p=rest/v1/x        vercel.json rewrite
     //   ?rest/v1/x            rewrite with the key dropped (bare param name)
     //   ?path=rest&path=v1    [...path] catch-all injection (repeated params)
     //   ?path=rest/v1/x       catch-all injection (single param)
     //   ?route=rest/v1/x      [...route] catch-all injection
-    if (!path || path === '/') {
-      path = '';
-      const slashKey = [...params.keys()].find((k) => k.includes('/'));
-      const rebuilt =
-        params.get('__p') ||
-        slashKey ||
-        (params.getAll('path').length ? params.getAll('path').join('/') : '') ||
-        params.get('route') ||
-        '';
-      if (rebuilt) path = '/' + rebuilt.replace(/^\/+/, '');
-      // These params only exist as routing artifacts — never forward them.
-      params.delete('__p');
-      if (slashKey) params.delete(slashKey);
-      params.delete('path');
-      params.delete('route');
+    const slashKey = [...params.keys()].find((k) => k.includes('/'));
+    const pathVals = params.getAll('path');
+    const routeVals = params.getAll('route');
+    // path=/route= are legit PostgREST filter names — only treat them as
+    // routing artifacts when they look like injected path segments.
+    const pathIsArtifact = pathVals.length > 1 || pathVals.some((v) => v.includes('/'));
+    const routeIsArtifact = routeVals.length > 1 || routeVals.some((v) => v.includes('/'));
+    const rebuilt =
+      params.get('__p') ||
+      slashKey ||
+      (pathIsArtifact ? pathVals.join('/') : '') ||
+      (routeIsArtifact ? routeVals.join('/') : '') ||
+      '';
+    params.delete('__p');
+    if (slashKey) params.delete(slashKey);
+    if (pathIsArtifact) params.delete('path');
+    if (routeIsArtifact) params.delete('route');
+    if ((!path || path === '/') && rebuilt) {
+      path = '/' + rebuilt.replace(/^\/+/, '');
     }
     const cleanQs = params.toString();
     const target = SUPABASE_URL + path + (cleanQs ? `?${cleanQs}` : '');
