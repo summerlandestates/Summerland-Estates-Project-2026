@@ -45,18 +45,23 @@ app.use('/api/supa', async (req, res) => {
     //   ?path=rest&path=v1    [...path] catch-all injection (repeated params)
     //   ?path=rest/v1/x       catch-all injection (single param)
     //   ?route=rest/v1/x      [...route] catch-all injection
-    const slashKey = [...params.keys()].find((k) => k.includes('/'));
+    // Vercel can double-encode injected segments (rest%252Fv1%252Fx decodes
+    // once to rest%2Fv1%2Fx — no literal slash) — check every artifact
+    // candidate after a second decode too, or it leaks upstream verbatim.
+    const deepDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+    const isPathy = (s) => s.includes('/') || deepDecode(s).includes('/');
+    const slashKey = [...params.keys()].find(isPathy);
     const pathVals = params.getAll('path');
     const routeVals = params.getAll('route');
     // path=/route= are legit PostgREST filter names — only treat them as
     // routing artifacts when they look like injected path segments.
-    const pathIsArtifact = pathVals.length > 1 || pathVals.some((v) => v.includes('/'));
-    const routeIsArtifact = routeVals.length > 1 || routeVals.some((v) => v.includes('/'));
+    const pathIsArtifact = pathVals.length > 1 || pathVals.some(isPathy);
+    const routeIsArtifact = routeVals.length > 1 || routeVals.some(isPathy);
     const rebuilt =
-      params.get('__p') ||
-      slashKey ||
-      (pathIsArtifact ? pathVals.join('/') : '') ||
-      (routeIsArtifact ? routeVals.join('/') : '') ||
+      deepDecode(params.get('__p') || '') ||
+      (slashKey ? deepDecode(slashKey) : '') ||
+      (pathIsArtifact ? pathVals.map(deepDecode).join('/') : '') ||
+      (routeIsArtifact ? routeVals.map(deepDecode).join('/') : '') ||
       '';
     params.delete('__p');
     if (slashKey) params.delete(slashKey);
